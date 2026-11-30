@@ -98,10 +98,22 @@ function YearSwitcher({
   scrolled: boolean;
   tone?: "bar" | "panel";
 }) {
-  const { year, setYear, years, currentYear } = useYear();
+  const { year, setYear, years, currentYear, yearsLoading, yearsError } = useYear();
   const light = tone === "panel" || scrolled;
   const shell = light ? "bg-red-50 ring-red-900/20" : "bg-white/10 ring-white/30";
   const status = year < currentYear ? "Arsip" : null;
+
+  if (yearsLoading) {
+    return <span className="text-sm opacity-80">Memuat tahun…</span>;
+  }
+
+  if (yearsError) {
+    return <span role="alert" className="text-xs text-red-100">Gagal memuat tahun: {yearsError}</span>;
+  }
+
+  if (years.length === 0) {
+    return <span className="text-sm opacity-80">Belum ada data tahun</span>;
+  }
 
   if (years.length < 2) {
     return (
@@ -410,25 +422,28 @@ export default function Navbar() {
       {/* ---------- Kanan: tahun + avatar + hamburger ---------- */}
       <div className="flex items-center gap-2 sm:gap-3">
         {/* Desktop: pemilih tahun lengkap */}
-        <div className="hidden lg:block">
-          <YearSwitcher scrolled={scrolled} />
-        </div>
+        {isAdmin && (
+          <div className="hidden lg:block">
+            <YearSwitcher scrolled={scrolled} />
+          </div>
+        )}
 
-        {/* Mobile: lencana tahun, ketuk untuk membuka panel menu (pemilih ada di dalamnya) */}
-        <button
-          type="button"
-          onClick={() => {
-            setMobileOpen(true);
-            setOpen(false);
-          }}
-          aria-label={`Tahun aktif ${year}, buka menu`}
-          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium ring-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 lg:hidden ${
-            scrolled ? "bg-red-50 ring-red-900/20" : "bg-white/10 ring-white/30"
-          }`}
-        >
-          <CalendarIcon />
-          {year}
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(true);
+              setOpen(false);
+            }}
+            aria-label={`Tahun aktif ${year}, buka menu`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium ring-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 lg:hidden ${
+              scrolled ? "bg-red-50 ring-red-900/20" : "bg-white/10 ring-white/30"
+            }`}
+          >
+            <CalendarIcon />
+            {year}
+          </button>
+        )}
 
         <div ref={wrapRef} className="relative">
           {renderAvatar()}
@@ -487,11 +502,12 @@ export default function Navbar() {
           id="mobile-menu"
           className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-xl bg-white py-2 text-gray-800 shadow-xl ring-1 ring-black/5 lg:hidden"
         >
-          {/* Pemilih tahun di bagian atas panel */}
-          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3">
-            <span className="text-sm text-gray-500">Tahun</span>
-            <YearSwitcher scrolled={scrolled} tone="panel" />
-          </div>
+          {isAdmin && (
+            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3">
+              <span className="text-sm text-gray-500">Tahun</span>
+              <YearSwitcher scrolled={scrolled} tone="panel" />
+            </div>
+          )}
 
           <ul>
             {visibleMenus.map((menu) => (

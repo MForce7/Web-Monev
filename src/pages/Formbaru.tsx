@@ -18,6 +18,13 @@ import { ImportExcelModal } from "../components/kelolaAkun/ImportExcelModal";
 import { FormPeristModal } from "../components/kelolaAkun/FormPeristModal";
 import { DaftarPerisetTable } from "../components/kelolaAkun/DaftarPerisetTable";
 import { DaftarAdminTable } from "../components/kelolaAkun/DaftarAdminTable";
+import { PengaturanTahunGlobal } from "../components/kelolaAkun/PengaturanTahunGlobal";
+import {
+  fetchAvailableLogbookYears,
+  fetchGlobalLogbookYears,
+  saveGlobalLogbookYears,
+  saveResearcherLogbookYears,
+} from "../lib/supabaseYearSettings";
 import {
   OPSI_EXCEL,
   kecil,
@@ -48,6 +55,13 @@ function FormbaruKonten() {
   const [adminMemuat, setAdminMemuat] = useState(true);
   const [adminGalat, setAdminGalat] = useState("");
 
+  const [availableYears, setAvailableYears] = useState<number[]>([]);
+  const [globalYears, setGlobalYears] = useState<number[]>([]);
+  const [yearSettingsLoading, setYearSettingsLoading] = useState(true);
+  const [yearSettingsSaving, setYearSettingsSaving] = useState(false);
+  const [yearSettingsError, setYearSettingsError] = useState("");
+  const [yearSettingsSuccess, setYearSettingsSuccess] = useState("");
+
   const muatDb = useCallback(async () => {
     setDbMemuat(true);
     setDbGalat("");
@@ -57,6 +71,12 @@ function FormbaruKonten() {
       setDbGalat((err as Error).message);
     } finally {
       setDbMemuat(false);
+    }
+
+    try {
+      setAvailableYears(await fetchAvailableLogbookYears());
+    } catch (err) {
+      setYearSettingsError((err as Error).message);
     }
   }, []);
 
@@ -80,6 +100,26 @@ function FormbaruKonten() {
     void muatAdmin();
   }, [muatAdmin]);
 
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([fetchAvailableLogbookYears(), fetchGlobalLogbookYears()])
+      .then(([years, global]) => {
+        if (cancelled) return;
+        setAvailableYears(years);
+        setGlobalYears(global);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setYearSettingsError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setYearSettingsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // `versi` sengaja jadi pemicu muat ulang daftar browser setelah menghapus
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const aktifNama = useMemo(() => ambilLogbookAktif()?.header.namaKetua ?? "", [versi]);
@@ -88,6 +128,32 @@ function FormbaruKonten() {
   const bukaFormAkt = (p: PerisetRingkas) =>
     setFormMode({ jenis: "tambahAkt", periset: { id: p.id, nama: p.nama, unitKerja: p.unitKerja } });
   const tutupForm = () => setFormMode(null);
+
+  const simpanTahunGlobal = async (years: number[]) => {
+    setYearSettingsError("");
+    setYearSettingsSuccess("");
+    if (years.length === 0) {
+      setYearSettingsError("Pilih setidaknya satu tahun untuk ditampilkan.");
+      return;
+    }
+
+    setYearSettingsSaving(true);
+    try {
+      await saveGlobalLogbookYears(years);
+      setGlobalYears(years);
+      setYearSettingsSuccess("Tahun global diterapkan ke seluruh akun periset.");
+      await muatDb();
+    } catch (err) {
+      setYearSettingsError((err as Error).message);
+    } finally {
+      setYearSettingsSaving(false);
+    }
+  };
+
+  const simpanTahunPeriset = async (id: string, years: number[] | null) => {
+    await saveResearcherLogbookYears(id, years);
+    await muatDb();
+  };
 
   /** Hapus semua logbook milik satu periset di penyimpanan browser (dikenali dari nama ketua) */
   const hapusDiBrowser = (nama: string) => {
@@ -280,14 +346,29 @@ function FormbaruKonten() {
           </div>
 
           {tab === "periset" && (
-            <DaftarPerisetTable
-              dbList={dbList}
-              dbMemuat={dbMemuat}
-              dbGalat={dbGalat}
-              onRetry={() => void muatDb()}
-              onTambahAktivitas={bukaFormAkt}
-              onRequestDelete={bukaModal}
-            />
+            <>
+              <PengaturanTahunGlobal
+                key={globalYears.join(",")}
+                availableYears={availableYears}
+                globalYears={globalYears}
+                loading={yearSettingsLoading}
+                saving={yearSettingsSaving}
+                error={yearSettingsError}
+                success={yearSettingsSuccess}
+                onSave={(years) => void simpanTahunGlobal(years)}
+              />
+              <DaftarPerisetTable
+                dbList={dbList}
+                dbMemuat={dbMemuat}
+                dbGalat={dbGalat}
+                availableYears={availableYears}
+                globalYears={globalYears}
+                onRetry={() => void muatDb()}
+                onTambahAktivitas={bukaFormAkt}
+                onRequestDelete={bukaModal}
+                onSaveYears={simpanTahunPeriset}
+              />
+            </>
           )}
 
           {tab === "admin" && (

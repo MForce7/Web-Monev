@@ -1,11 +1,11 @@
 export const JENIS_OUTPUT = ['Purwarupa', 'Model', 'Publikasi', 'KI', 'Paten', 'Hak Cipta'] as const
 
 // Indikator output Purwarupa & Model
-const PRODUK = ['Desain', 'Manufaktur', 'Pengujian/Selesai Uji']
+const PRODUK = ['Desain', 'Perencanaan', 'Manufaktur', 'Pengujian/Selesai Uji']
 // Indikator output Publikasi
-const PUBLIKASI = ['Draf', 'Submitted', 'Under Review', 'Accepted', 'Published']
+const PUBLIKASI = ['Draf', 'Perencanaan', 'Submitted', 'Under Review', 'Accepted', 'Published']
 // Indikator output Kekayaan Intelektual (KI, Paten, Hak Cipta)
-const KI = ['Draf', 'Submit Intipdaqu', 'Terdaftar DJKI', 'Granted/Diberi']
+const KI = ['Draf', 'Perencanaan', 'Submit Intipdaqu', 'Terdaftar DJKI', 'Granted/Diberi']
 
 const STATUS_BY_JENIS: Record<string, string[]> = {
   Purwarupa: PRODUK, Model: PRODUK, Publikasi: PUBLIKASI, KI, Paten: KI, 'Hak Cipta': KI,
@@ -41,7 +41,7 @@ const STATUS_TERAKHIR = Object.values(STATUS_BY_JENIS).map((list) => list[list.l
 
 // Nama status lama tetap didaftarkan supaya data lama tetap berwarna
 const STATUS_TONE: Record<string, string> = {
-  ...tone(TONE.awal, ['Belum Mulai', 'Design', 'Desain', 'Pengembangan', 'Drafting', 'Draf']),
+  ...tone(TONE.awal, ['Belum Mulai', 'Design', 'Desain', 'Pengembangan', 'Drafting', 'Draf', 'Perencanaan']),
   ...tone(TONE.proses, [
     'Manufakturing', 'Manufaktur', 'Testing', 'Submitting', 'Submitted',
     'In-Review', 'Under Review', 'Accepted', 'Submit Intipdaqu', 'Terdaftar DJKI', 'Berjalan',

@@ -2,30 +2,25 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import { useAuth } from "./AuthContext";
-
-/** Tahun yang didukung aplikasi. Tambah di sini kalau nanti ada 2028, dst. */
-export const SUPPORTED_YEARS: number[] = [2026, 2027];
+import { fetchAvailableLogbookYears } from "./supabaseYearSettings";
 
 const STORAGE_KEY = "tahun-aktif";
 
-/** Tahun berjalan, dibatasi ke rentang SUPPORTED_YEARS. */
 function getCurrentYear(): number {
-  const now = new Date().getFullYear();
-  const first = SUPPORTED_YEARS[0];
-  const last = SUPPORTED_YEARS[SUPPORTED_YEARS.length - 1];
-  return Math.min(Math.max(now, first), last);
+  return new Date().getFullYear();
 }
 
 function readStoredYear(): number | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? parseInt(raw, 10) : NaN;
-    return SUPPORTED_YEARS.includes(parsed) ? parsed : null;
+    return Number.isInteger(parsed) && parsed >= 2000 && parsed <= 2100 ? parsed : null;
   } catch {
     return null;
   }
@@ -36,10 +31,12 @@ type YearContextValue = {
   year: number;
   /** Ganti tahun aktif. Diabaikan kalau tahun itu tidak boleh diakses role ini. */
   setYear: (year: number) => void;
-  /** Tahun yang boleh dipilih: admin semua tahun, selain admin hanya tahun berjalan. */
+  /** Tahun yang memiliki data aktivitas dan dapat dipilih admin. */
   years: number[];
   /** Tahun berjalan menurut tanggal hari ini. */
   currentYear: number;
+  yearsLoading: boolean;
+  yearsError: string | null;
 };
 
 const YearContext = createContext<YearContextValue | null>(null);
@@ -48,18 +45,37 @@ export function YearProvider({ children }: { children: ReactNode }) {
   const { role } = useAuth();
   const isAdmin = role === "admin";
   const currentYear = getCurrentYear();
+  const [availableYears, setAvailableYears] = useState<number[]>([]);
+  const [yearsLoading, setYearsLoading] = useState(false);
+  const [yearsError, setYearsError] = useState<string | null>(null);
 
-  // Pilihan terakhir diingat di browser. Tahun yang dipakai sebenarnya
-  // dihitung ulang di bawah supaya tetap patuh pada aturan role.
   const [chosen, setChosen] = useState<number>(() => readStoredYear() ?? currentYear);
 
-  const years = useMemo(
-    () => (isAdmin ? SUPPORTED_YEARS : [currentYear]),
-    [isAdmin, currentYear],
-  );
+  useEffect(() => {
+    if (!isAdmin) return;
 
-  // Selain admin otomatis kembali ke tahun berjalan.
-  const year = years.includes(chosen) ? chosen : currentYear;
+    let cancelled = false;
+    setYearsLoading(true);
+    setYearsError(null);
+    fetchAvailableLogbookYears()
+      .then((result) => {
+        if (!cancelled) setAvailableYears(result);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setYearsError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setYearsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
+
+  const years = useMemo(() => (isAdmin ? availableYears : []), [isAdmin, availableYears]);
+
+  const year = years.includes(chosen) ? chosen : years[0] ?? currentYear;
 
   const setYear = useCallback(
     (next: number) => {
@@ -75,8 +91,8 @@ export function YearProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ year, setYear, years, currentYear }),
-    [year, setYear, years, currentYear],
+    () => ({ year, setYear, years, currentYear, yearsLoading, yearsError }),
+    [year, setYear, years, currentYear, yearsLoading, yearsError],
   );
 
   return <YearContext.Provider value={value}>{children}</YearContext.Provider>;
