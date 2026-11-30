@@ -1,7 +1,7 @@
 
 import { useState, type ChangeEvent } from "react";
 
-import TombolGradasi from "../importjson/TombolGradasi";
+import TombolGradasi from "@components/importjson/TombolGradasi";
 
 import {
   parseExcelPeriset,
@@ -9,7 +9,7 @@ import {
   type HasilParse,
   type OpsiExcel,
   type PerisetImport,
-} from "../../lib/excelPeriset";
+} from "@lib/excelPeriset";
 
 const MAKS_GALAT_TAMPIL = 15;
 

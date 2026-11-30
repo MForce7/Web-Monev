@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Periset, PusatRiset } from "../../types/periset";
+import type { Periset, PusatRiset } from "@/types/periset";
 
 type FormTambahPeristProps = {
   open: boolean;

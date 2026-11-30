@@ -1,4 +1,4 @@
-import type { TargetOutput } from '../types/monev'
+import type { TargetOutput } from '@/types/monev'
 
 /**
  * Pilihan jenis output untuk baris ke-`index`:

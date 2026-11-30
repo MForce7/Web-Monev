@@ -1,5 +1,5 @@
 import Dropdown from "./Dropdown";
-import { pusatRisetOpsi } from "../../config/Datacontoh";
+import { pusatRisetOpsi } from "@config/Datacontoh";
 
 export default function DropdownPusatRiset({
   value,

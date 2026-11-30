@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { PROFILE_UPDATED_EVENT, pickStockPhoto } from '../lib/useAvatar'
+import { PROFILE_UPDATED_EVENT, pickStockPhoto } from '@lib/useAvatar'
 import type { ChangeEvent, FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
-import { useSession } from '../lib/useSession'
+import { supabase } from '@lib/supabase'
+import { useSession } from '@lib/useSession'
 /* ========================================================================== */
 /*  Konstanta & tipe                                                          */
 /* ========================================================================== */

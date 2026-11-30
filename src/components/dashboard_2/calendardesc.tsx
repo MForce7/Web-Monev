@@ -1,6 +1,6 @@
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { formatDate, type Agenda } from "./calendarbox";
-import { createAgenda, deleteAgenda as deleteAgendaApi, updateAgenda } from "../../lib/supabaseAgendaData";
+import { createAgenda, deleteAgenda as deleteAgendaApi, updateAgenda } from "@lib/supabaseAgendaData";
 
 type FormState = {
   name: string;

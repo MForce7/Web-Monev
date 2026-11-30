@@ -1,30 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAdminGuard } from "../lib/useAdminGuard";
-import TombolGradasi from "../components/importjson/TombolGradasi";
+import { useAdminGuard } from "@lib/useAdminGuard";
+import TombolGradasi from "@components/importjson/TombolGradasi";
 import {
   ambilLogbookAktif,
   daftarLogbook,
   simpanLogbook,
-} from "../lib/logbookStore";
+} from "@lib/logbookStore";
 import {
   deleteActivitiesInDb,
   deleteActivityInDb,
   fetchAllResearchers,
   type PerisetRingkas,
-} from "../lib/supabaseLogbookData";
-import { unduhTemplate, type PerisetImport } from "../lib/excelPeriset";
-import { ModalKonfirmasi } from "../components/kelolaAkun/ModalKonfirmasi";
-import { ImportExcelModal } from "../components/kelolaAkun/ImportExcelModal";
-import { FormPeristModal } from "../components/kelolaAkun/FormPeristModal";
-import { DaftarPerisetTable } from "../components/kelolaAkun/DaftarPerisetTable";
-import { DaftarAdminTable } from "../components/kelolaAkun/DaftarAdminTable";
-import { PengaturanTahunGlobal } from "../components/kelolaAkun/PengaturanTahunGlobal";
+} from "@lib/supabaseLogbookData";
+import { unduhTemplate, type PerisetImport } from "@lib/excelPeriset";
+import { ModalKonfirmasi } from "@components/kelolaAkun/ModalKonfirmasi";
+import { ImportExcelModal } from "@components/kelolaAkun/ImportExcelModal";
+import { FormPeristModal } from "@components/kelolaAkun/FormPeristModal";
+import { DaftarPerisetTable } from "@components/kelolaAkun/DaftarPerisetTable";
+import { DaftarAdminTable } from "@components/kelolaAkun/DaftarAdminTable";
+import { PengaturanTahunGlobal } from "@components/kelolaAkun/PengaturanTahunGlobal";
 import {
   fetchAvailableLogbookYears,
   fetchGlobalLogbookYears,
   saveGlobalLogbookYears,
   saveResearcherLogbookYears,
-} from "../lib/supabaseYearSettings";
+} from "@lib/supabaseYearSettings";
 import {
   OPSI_EXCEL,
   kecil,
@@ -34,7 +34,7 @@ import {
   type AdminRingkas,
   type ModeForm,
   type TargetHapus,
-} from "../components/kelolaAkun/shared";
+} from "@components/kelolaAkun/shared";
 
 function FormbaruKonten() {
   const [formMode, setFormMode] = useState<ModeForm | null>(null);

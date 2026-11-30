@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { clampPercent, emptyMonth, type Attachment, type MonevMonth, type MonthOutput } from '../../../types/monev'
+import { clampPercent, emptyMonth, type Attachment, type MonevMonth, type MonthOutput } from '@/types/monev'
 import { AttachmentEditor, AttachmentList } from './Attachments'
-import { defaultStatus, hasKeterangan, statusOptions, statusTone } from '../../../lib/config'
-import { CELL_INPUT, Dash, JenisOptions, PercentInput } from '../../../lib/shared'
+import { defaultStatus, hasKeterangan, statusOptions, statusTone } from '@lib/config'
+import { CELL_INPUT, Dash, JenisOptions, PercentInput } from '@lib/shared'
 
 /** MonevMonth sudah mendukung status bebas per jenis + keterangan opsional + outputTambahan secara native */
 export type MonthData = MonevMonth
@@ -83,7 +83,16 @@ export default function MonthRow({ month, onSave, onClear }: Props) {
     })
 
   const removeOutput = (i: number) =>
-    setDraft((p) => ({ ...p, outputTambahan: (p.outputTambahan ?? []).filter((_, idx) => idx !== i - 1) }))
+    setDraft((p) => {
+      const additional = p.outputTambahan ?? []
+      if (i === 0) {
+        const [nextPrimary, ...remaining] = additional
+        return nextPrimary
+          ? { ...p, output: nextPrimary, outputTambahan: remaining }
+          : p
+      }
+      return { ...p, outputTambahan: additional.filter((_, idx) => idx !== i - 1) }
+    })
 
   /** Tambah baris output; bila belum edit, otomatis masuk mode edit */
   const addOutput = () => {
@@ -129,9 +138,14 @@ export default function MonthRow({ month, onSave, onClear }: Props) {
 
             {/* Jenis Output */}
             <td className={cell}>
-              {isEditing && !first && (
-                <button type="button" onClick={() => removeOutput(i)} className="mb-1 flex items-center gap-1 text-[10px] font-medium text-rose-600 hover:text-rose-800">
-                  <i className="fa-solid fa-trash" /> Hapus output
+              {isEditing && span > 1 && (
+                <button
+                  type="button"
+                  onClick={() => removeOutput(i)}
+                  aria-label={`Hapus output ${i + 1}`}
+                  className="mb-1 flex items-center gap-1 text-[10px] font-medium text-rose-600 hover:text-rose-800"
+                >
+                  <i className="fa-solid fa-xmark" /> Hapus output
                 </button>
               )}
               {isEditing ? (
@@ -154,14 +168,13 @@ export default function MonthRow({ month, onSave, onClear }: Props) {
               {isEditing ? (
                 <div className="space-y-1 min-w-0">
                   <select
-                    value={out.jenis ? out.status : ''}
+                    value={out.status}
                     disabled={!out.jenis}
                     onChange={(e) => setOutputAt(i, { status: e.target.value })}
                     className={CELL_INPUT}
                   >
-                    {out.jenis
-                      ? statusOptions(out.jenis, out.status).map((s) => <option key={s} value={s}>{s}</option>)
-                      : <option value="">Pilih jenis dulu</option>}
+                    <option value="">– Pilih –</option>
+                    {statusOptions(out.jenis, out.status).map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                   {hasKeterangan(out.jenis) && (
                     <textarea rows={2} value={out.keterangan ?? ''} onChange={(e) => setOutputAt(i, { keterangan: e.target.value })} placeholder="Keterangan" className={CELL_INPUT} />

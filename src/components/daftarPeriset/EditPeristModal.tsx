@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Periset, PusatRiset } from "../../types/periset";
+import type { Periset, PusatRiset } from "@/types/periset";
 
 type EditTarget = { periset: Periset; pusatRiset: string; kelompokRiset: string };
 

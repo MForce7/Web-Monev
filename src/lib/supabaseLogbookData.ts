@@ -1,7 +1,7 @@
 // import { BULAN_URUT, clampPercent } from '../types/monev'
 import { supabase } from './supabase'
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import type { MonthData } from '../components/logbook/logbookTable/MonthlyLogTable'
+import type { MonthData } from '@components/logbook/logbookTable/MonthlyLogTable'
 
 import {
   BULAN_URUT,
@@ -12,7 +12,7 @@ import {
   type HeaderData,
   type MonevMonth,
   type MonthOutput,
-} from '../types/monev'
+} from '@/types/monev'
 
 export interface ProfileInfo {
   id: string

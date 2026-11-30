@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import type { HeaderData, TargetOutput } from '../../types/monev'
-import { JENIS_OUTPUT } from '../../lib/config'
+import type { HeaderData, TargetOutput } from '@/types/monev'
+import { JENIS_OUTPUT } from '@lib/config'
 import { InfoRows } from './headerInfo'
-import { nextFreeJenis } from '../../lib/outputOptions'
+import { nextFreeJenis } from '@lib/outputOptions'
 import Safe from './Safe'
 import TargetProgressRows from './TargetProgressRows'
 import MonthlyLogTable, { type MonthData } from './logbookTable/MonthlyLogTable'
-import { emptyMonth } from '../../types/monev'
+import { emptyMonth } from '@/types/monev'
 
 /** Urutan nama bulan Januari s.d. Desember */
 const BULAN_URUT = [

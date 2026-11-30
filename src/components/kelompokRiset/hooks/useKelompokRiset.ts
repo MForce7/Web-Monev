@@ -2,19 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   SEMUA,
-} from "../constants";
+} from "@components/kelompokRiset/constants";
 
 import {
   ambilKelompokRiset,
   simpanKelompokRiset,
-} from "../services/db";
+} from "@components/kelompokRiset/services/db";
 
 import type {
   Periset,
   PusatRiset,
   PusatTampil,
   TujuanPindah,
-} from "../types";
+} from "@components/kelompokRiset/types";
 
 function cloneData(data: PusatRiset[]): PusatRiset[] {
   return JSON.parse(JSON.stringify(data)) as PusatRiset[];

@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 
-import type { PusatRiset } from "../types";
+import type { PusatRiset } from "@components/kelompokRiset/types";
 
 export const HEADER_WAJIB = [
   "NO",

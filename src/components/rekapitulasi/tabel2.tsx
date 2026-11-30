@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { GRAD_CARD } from "../../config/Warna.ts";
-import { JUMLAH_BARIS_KOSONG } from "../../config/Datacontoh.ts";
+import { GRAD_CARD } from "@config/Warna.ts";
+import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
 import BilahEkspor from "./BilahEkspor.tsx";
-import { bersihkanNama, teksLink, unduhExcel, unduhPdfTabel, type Grup } from "../../lib/eksporTabel.ts";
+import { bersihkanNama, teksLink, unduhExcel, unduhPdfTabel, type Grup } from "@lib/eksporTabel.ts";
 import type {
   BarisOutputRekap,
   JenisOutputRekap,
-} from "../../lib/supabaseRekapitulasi";
+} from "@lib/supabaseRekapitulasi";
 
 /* ---------- Kolom ---------- */
 const kolom = [

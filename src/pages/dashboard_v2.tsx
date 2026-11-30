@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import Jumbotron from "../components/dashboard_2/jumbotron.tsx";
-import CalendarBox, { toKey, type Agenda } from "../components/dashboard_2/calendarbox";
-import CalendarDesc from "../components/dashboard_2/calendardesc";
-import TriwulanStat from "../components/dashboard_2/triwulanStat";
-import Leaderboard, { type LeaderboardData } from "../components/dashboard_2/leaderboard";
-import  TabelPemantauan  from "../components/dashboard_2/pemantauan/TabelPemantauan.tsx";
-import type { DashboardData } from "../types/dashboard";
-import { useAuth } from "../lib/AuthContext";
-import { fetchAgendas } from "../lib/supabaseAgendaData";
-import { fetchLeaderboardData, fetchTriwulanDashboardData } from "../lib/analyticsData";
+import Jumbotron from "@components/dashboard_2/jumbotron.tsx";
+import CalendarBox, { toKey, type Agenda } from "@components/dashboard_2/calendarbox";
+import CalendarDesc from "@components/dashboard_2/calendardesc";
+import TriwulanStat from "@components/dashboard_2/triwulanStat";
+import Leaderboard, { type LeaderboardData } from "@components/dashboard_2/leaderboard";
+import  TabelPemantauan  from "@components/dashboard_2/pemantauan/TabelPemantauan.tsx";
+import type { DashboardData } from "@/types/dashboard";
+import { useAuth } from "@lib/AuthContext";
+import { fetchAgendas } from "@lib/supabaseAgendaData";
+import { fetchLeaderboardData, fetchTriwulanDashboardData } from "@lib/analyticsData";
 
 export default function DashboardV2() {
   const { role } = useAuth();

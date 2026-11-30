@@ -1,6 +1,6 @@
-import logoBrin from "../../assets/Alt_Logo_BRIN 4.png";
-import { RED } from "../../config/Warna";
-import { navLinks } from "../../config/Datacontoh";
+import logoBrin from "@assets/Alt_Logo_BRIN 4.png";
+import { RED } from "@config/Warna";
+import { navLinks } from "@config/Datacontoh";
 
 function Logo() {
   // Ukuran asli dari Figma: 83 x 32

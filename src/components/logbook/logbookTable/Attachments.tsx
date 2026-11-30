@@ -1,6 +1,6 @@
 import { createContext, useContext, useRef, useState, type MouseEvent } from 'react'
-import type { Attachment } from '../../../types/monev'
-import { CELL_INPUT, Dash, WRAP } from '../../../lib/shared'
+import type { Attachment } from '@/types/monev'
+import { CELL_INPUT, Dash, WRAP } from '@lib/shared'
 
 const MAX_MB = 5
 
@@ -123,9 +123,10 @@ export function AttachmentEditor({ items, onChange }: { items: Attachment[]; onC
                 type="button"
                 onClick={() => onChange(items.filter((_, idx) => idx !== i))}
                 aria-label="Hapus data dukung"
-                className="text-rose-500 hover:text-rose-700 p-1 text-xs shrink-0"
+                title="Hapus data dukung"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
               >
-                <i className="fa-solid fa-trash" />
+                <i aria-hidden="true" className="fa-solid fa-xmark text-sm leading-none" />
               </button>
             </div>
           </div>

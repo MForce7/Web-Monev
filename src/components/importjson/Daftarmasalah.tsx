@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { idMasalah, type Masalah } from '../../lib/validasiLogbook'
-import { bacaSelesai, simpanSelesai } from '../../lib/logbookStore'
+import { idMasalah, type Masalah } from '@lib/validasiLogbook'
+import { bacaSelesai, simpanSelesai } from '@lib/logbookStore'
 
 /** Id masalah yang sudah ditandai selesai, tersimpan di localStorage lewat logbookStore. Panggil di komponen induk. */
 export function useSelesai() {

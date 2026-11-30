@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import type { PerisetRingkas } from "../../lib/supabaseLogbookData";
+import type { PerisetRingkas } from "@lib/supabaseLogbookData";
 import { kecil, kelasInput, PER_HALAMAN, type TargetHapus } from "./shared";
 
 type DaftarPerisetTableProps = {

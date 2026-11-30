@@ -1,6 +1,6 @@
-import raw from '../data/logbook.json'
-import { clampPercent, emptyMonth, type Attachment, type HeaderData } from '../types/monev'
-import type { MonthData } from '../components/logbook/logbookTable/MonthlyLogTable'
+import raw from '@data/logbook.json'
+import { clampPercent, emptyMonth, type Attachment, type HeaderData } from '@/types/monev'
+import type { MonthData } from '@components/logbook/logbookTable/MonthlyLogTable'
 
 /**
  * Loader JSON -> data yang siap dipakai komponen logbook.

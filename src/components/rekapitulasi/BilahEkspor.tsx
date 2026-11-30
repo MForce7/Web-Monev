@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GRAD_CARD } from "../../config/Warna.ts";
+import { GRAD_CARD } from "@config/Warna.ts";
 
 type Jenis = "pdf" | "excel";
 

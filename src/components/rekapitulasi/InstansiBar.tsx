@@ -1,4 +1,4 @@
-import { GRAD_BAR } from "../../config/Warna";
+import { GRAD_BAR } from "@config/Warna";
 
 export default function InstansiBar() {
   return (

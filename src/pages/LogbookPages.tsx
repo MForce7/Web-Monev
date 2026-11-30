@@ -1,7 +1,7 @@
-import { useLogbookData } from '../lib/LogbookDataContext'
-import { useYear } from '../lib/YearContext'
-import ActivityHeader from '../components/logbook/ActivityHeader'
-import ProfileCard from '../components/logbook/userIdentity'
+import { useLogbookData } from '@lib/LogbookDataContext'
+import { useYear } from '@lib/YearContext'
+import ActivityHeader from '@components/logbook/ActivityHeader'
+import ProfileCard from '@components/logbook/userIdentity'
 
 export default function LogbookPage() {
   const { profile, activities, globalLogbookYears, loading, error, updateActivityHeader, updateActivityMonthly } = useLogbookData()

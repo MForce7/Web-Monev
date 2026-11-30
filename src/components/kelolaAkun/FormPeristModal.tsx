@@ -7,11 +7,11 @@ import {
   type FormEvent,
 } from "react";
 
-import TombolGradasi from "../importjson/TombolGradasi";
+import TombolGradasi from "@components/importjson/TombolGradasi";
 
 import type {
   AktivitasPayload,
-} from "../../lib/excelPeriset";
+} from "@lib/excelPeriset";
 
 import {
   OPSI_KATEGORI,

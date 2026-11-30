@@ -1,4 +1,4 @@
-import raw from "../../data/kelompokriset.json";
+import raw from "@data/kelompokriset.json";
 
 import type { PusatRiset } from "./types";
 

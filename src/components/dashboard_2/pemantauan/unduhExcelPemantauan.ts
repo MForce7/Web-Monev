@@ -1,6 +1,6 @@
 import type { BarisPantau, StatusPantau } from "./types";
 import { BULAN, daftar } from "./types";
-import { unduhExcel, type Sel as SelEkspor } from "../../../lib/eksporTabel.ts";
+import { unduhExcel, type Sel as SelEkspor } from "@lib/eksporTabel.ts";
 import { warnaStatus } from "./tampilanStatus";
 
 /* ---------- Unduh Excel: tab "Ringkasan" (status per bulan) + tab "Rincian" (yang belum sesuai) ---------- */

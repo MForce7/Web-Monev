@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 
-import Dropdown from "../../rekapitulasi/Dropdown";
+import Dropdown from "@components/rekapitulasi/Dropdown";
 
-import { GRAD_BIRU, GRAD_BIRU_TUA } from "../constants";
+import { GRAD_BIRU, GRAD_BIRU_TUA } from "@components/kelompokRiset/constants";
 
 type Props = {
   pusat: string;

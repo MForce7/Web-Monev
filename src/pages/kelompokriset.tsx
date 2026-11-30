@@ -8,7 +8,7 @@ import {
   useKelompokRiset,
   cetakPdf,
   parseFileKelompokRiset,
-} from "../components/kelompokRiset";
+} from "@components/kelompokRiset";
 
 export default function KelompokRisetPage() {
   const [mencetak, setMencetak] = useState(false);

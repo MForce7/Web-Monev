@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import logoBrin from "../assets/logo_brin.svg";
-import userPhoto from "../assets/hero.png";
-import { supabase } from "../lib/supabase";
-import { useAuth } from "../lib/AuthContext";
-import { clearAvatarCache, useAvatar } from "../lib/useAvatar";
-import { useYear } from "../lib/YearContext";
+import logoBrin from "@assets/logo_brin.svg";
+import userPhoto from "@assets/hero.png";
+import { supabase } from "@lib/supabase";
+import { useAuth } from "@lib/AuthContext";
+import { clearAvatarCache, useAvatar } from "@lib/useAvatar";
+import { useYear } from "@lib/YearContext";
 
 const menus = [
   { label: "Dashboard", href: "/dashboard" },

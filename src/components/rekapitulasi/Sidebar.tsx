@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
-import { sidebarMenu, sidebarOutput } from "../../config/Datacontoh.ts";
+import { sidebarMenu, sidebarOutput } from "@config/Datacontoh.ts";
 
 /* ---------- Warna: tiap grup punya aksen sendiri, satu keluarga hangat (merah -> koral) ---------- */
 export type Warna = {

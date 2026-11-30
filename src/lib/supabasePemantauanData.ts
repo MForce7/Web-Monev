@@ -97,7 +97,7 @@
 
 
 import { supabase } from './supabase'
-import type { BarisPantau } from '../components/dashboard_2/pemantauan/types'
+import type { BarisPantau } from '@components/dashboard_2/pemantauan/types'
 
 /**
  * Ambil status pemantauan pengisian logbook lewat edge function "pemantauan-status".

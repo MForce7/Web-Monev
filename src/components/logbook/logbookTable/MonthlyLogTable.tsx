@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { emptyMonth } from '../../../types/monev'
-import { updateMonthlyReport } from '../../../lib/supabaseLogbookData'
+import { emptyMonth } from '@/types/monev'
+import { updateMonthlyReport } from '@lib/supabaseLogbookData'
 import MonthRow, { type MonthData } from './MonthRow'
-import { PrintStyles, WRAP } from '../shared'
+import { PrintStyles, WRAP } from '@components/logbook/shared'
 
 export type { MonthData }
 
