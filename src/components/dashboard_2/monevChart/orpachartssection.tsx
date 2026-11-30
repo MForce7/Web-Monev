@@ -26,8 +26,8 @@ export type OrpaChartsData = {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-2xl bg-white p-5 shadow-[0_8px_20px_rgba(0,0,0,0.15)]">
-      <h3 className="mb-3 text-center text-sm font-bold text-gray-900">{title}</h3>
+    <div className="h-full min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+      <h3 className="mb-4 text-center text-sm font-bold leading-5 text-slate-800 sm:text-base">{title}</h3>
       {children}
     </div>
   );
@@ -49,14 +49,18 @@ export default function OrpaChartsSection({ data }: { data: OrpaChartsData }) {
     .filter((k): k is Kategori => k !== undefined);
 
   return (
-    <div className="grid gap-6 md:grid-cols-2 w-full">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
       <Card title="Target Kepala ORPA vs Realisasi">
-        <TargetChart data={targetVsRealisasi} kategori={kategoriBalik} />
+        <div className="w-full min-w-0">
+          <TargetChart data={targetVsRealisasi} kategori={kategoriBalik} />
+        </div>
         <Legend items={legendItems} />
       </Card>
 
       <Card title="Komposisi Realisasi Capaian ORPA">
-        <DonutChart data={komposisi} kategori={kategori} />
+        <div className="mx-auto w-full max-w-[520px]">
+          <DonutChart data={komposisi} kategori={kategori} />
+        </div>
       </Card>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import MetricCard from "./monevChart/metricCardList";
 import TriwulanNav from "./monevChart/triwulanNav";
 import OrpaChartsSection from "./monevChart/orpachartssection";
@@ -38,13 +38,9 @@ export default function TriwulanStat({ statData }: DashboardProps) {
     };
   }, [statData, triwulan]);
 
-  useEffect(() => {
-    console.log("Triwulan aktif:", triwulan);
-  }, [triwulan]);
-
   return (
-    <div className="flex min-h-dvh w-full flex-col items-center overflow-hidden sm:w-[92%] lg:w-[80%]">
-      <div className="flex w-full max-w-360 flex-col items-center gap-6 px-4 py-6 sm:py-8">
+    <section className="w-full bg-[#f7f8fa] px-3 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center gap-6">
         <TriwulanNav value={triwulan} onChange={setTriwulan} options={TRIWULAN_OPTIONS} />
 
         {!view ? (
@@ -54,16 +50,16 @@ export default function TriwulanStat({ statData }: DashboardProps) {
         ) : (
           <div
             key={triwulan}
-            className="flex w-full animate-triwulan-in flex-col items-center gap-6"
+            className="flex w-full animate-triwulan-in flex-col items-center gap-6 sm:gap-8"
           >
             <MetricCard data={view.metrics} />
             <OrpaChartsSection data={view.orpaCharts} />
 
-            <div className="mx-auto mt-10 max-w-245 text-center sm:mt-20 lg:mt-31.25">
-              <h2 className="m-0 text-2xl font-bold leading-8 text-[#353535] sm:text-[32px] sm:leading-10">
+            <div className="mx-auto mt-4 max-w-3xl px-2 text-center sm:mt-8">
+              <h2 className="m-0 text-balance text-xl font-bold leading-7 text-[#353535] sm:text-2xl sm:leading-8 lg:text-[30px] lg:leading-9">
                 Komposisi Capaian Kinerja Pusat Riset
               </h2>
-              <p className="mb-0 mt-3 text-base font-semibold leading-6 text-[#737373] sm:text-xl lg:mt-3.75 lg:text-[24px] lg:leading-7">
+              <p className="mb-0 mt-2 text-pretty text-sm font-medium leading-6 text-[#737373] sm:mt-3 sm:text-base lg:text-lg">
                 Diagram berikut menampilkan proporsi dan perbandingan realisasi capaian kinerja
                 <br className="hidden md:block" />{" "}
                 dari setiap Pusat Riset pada periode ini.
@@ -74,6 +70,6 @@ export default function TriwulanStat({ statData }: DashboardProps) {
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

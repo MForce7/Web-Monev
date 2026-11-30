@@ -38,10 +38,10 @@ export default function PrChart({ data }: PrChartProps) {
   }));
 
   return (
-    <div className="mt-6 grid w-full gap-4 text-left sm:mt-8 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="mt-2 grid w-full grid-cols-1 gap-4 text-left sm:mt-4 md:grid-cols-2 xl:grid-cols-4">
       {items.map((p) => (
-        <Card key={p.nama} className="p-3">
-          <h4 className="mb-2 text-center text-xs font-bold text-gray-800">
+        <Card key={p.nama} className="h-full min-w-0 border border-slate-200/80 bg-white p-3 shadow-sm sm:p-4">
+          <h4 className="mb-2 text-center text-sm font-bold text-slate-800">
             Realisasi Capaian {p.nama}
           </h4>
           <PusatRisetChart nilai={p.nilai} kategori={kategoriBalik} />
