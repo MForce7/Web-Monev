@@ -25,6 +25,10 @@ const WARNA_KATEGORI: Record<string, { from: string; to: string }> = {
   PRTP: { from: "#F85A5A", to: "#FF9595" }, // merah
   PRTS: { from: "#BAFFC9", to: "#EFFFF3" }, // hijau
 };
+const KATEGORI_PR: Record<string, string> = {
+  "PUSAT RISET TEKNOLOGI MANUFAKTUR MESIN PRODUKSI": "PRTP",
+  "PUSAT RISET FOTONIKA": "PRTP",
+};
 const WARNA_DEFAULT = { from: "#9ca3af", to: "#d1d5db" };
 
 const gradientOf = (nama: string) => {
@@ -68,7 +72,8 @@ export default function PiktogramKepatuhan({
     const groups = new Map<string, number[]>();
 
     for (const item of data) {
-      const key = String(item.PR ?? "").trim().toUpperCase();
+      const kategori = String(item.PR ?? "").trim().toUpperCase();
+      const key = KATEGORI_PR[kategori] ?? kategori;
       if (!key) continue; // lewati data tanpa PR
       const list = groups.get(key);
       if (list) list.push(Number(item.persen) || 0);

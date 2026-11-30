@@ -1,9 +1,16 @@
 import { useLogbookData } from '../lib/LogbookDataContext'
+import { useYear } from '../lib/YearContext'
 import ActivityHeader from '../components/logbook/ActivityHeader'
 import ProfileCard from '../components/logbook/userIdentity'
 
 export default function LogbookPage() {
-  const { activities, loading, error, updateActivityHeader, updateActivityMonthly } = useLogbookData()
+  const { profile, activities, globalLogbookYears, loading, error, updateActivityHeader, updateActivityMonthly } = useLogbookData()
+  const { year } = useYear()
+
+  const visibleYears = profile?.visibleLogbookYears ?? globalLogbookYears
+  const visibleActivities = profile?.role === 'admin'
+    ? activities.filter((activity) => activity.header.tahunPelaksanaan === year)
+    : activities.filter((activity) => visibleYears.includes(activity.header.tahunPelaksanaan))
 
   if (loading) {
     return <div className="p-4 sm:p-6 pt-24 text-slate-500">Memuat data logbook...</div>
@@ -17,14 +24,18 @@ export default function LogbookPage() {
     return <div className="p-4 sm:p-6 pt-24 text-slate-500">Belum ada aktivitas.</div>
   }
 
+  if (visibleActivities.length === 0) {
+    return <div className="p-4 sm:p-6 pt-24 text-slate-500">Tidak ada aktivitas pada tahun yang diizinkan untuk ditampilkan.</div>
+  }
+
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 space-y-6 px-3 pb-8 pt-20 sm:space-y-8 sm:px-6 sm:pt-24">
       <ProfileCard />
       <h1 className="text-lg font-bold text-slate-800 sm:text-xl">
-        Logbook Aktivitas — {activities.length} aktivitas
+        Logbook Aktivitas — {visibleActivities.length} aktivitas
       </h1>
 
-      {activities.map((activity) => (
+      {visibleActivities.map((activity) => (
         <ActivityHeader
           key={activity.id}
           activityId={activity.id}

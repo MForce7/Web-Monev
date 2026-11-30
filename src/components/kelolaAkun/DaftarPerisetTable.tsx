@@ -6,22 +6,32 @@ type DaftarPerisetTableProps = {
   dbList: PerisetRingkas[];
   dbMemuat: boolean;
   dbGalat: string;
+  availableYears: number[];
+  globalYears: number[];
   onRetry: () => void;
   onTambahAktivitas: (p: PerisetRingkas) => void;
   onRequestDelete: (target: TargetHapus) => void;
+  onSaveYears: (id: string, years: number[] | null) => Promise<void>;
 };
 
 export function DaftarPerisetTable({
   dbList,
   dbMemuat,
   dbGalat,
+  availableYears,
+  globalYears,
   onRetry,
   onTambahAktivitas,
   onRequestDelete,
+  onSaveYears,
 }: DaftarPerisetTableProps) {
   const [cari, setCari] = useState("");
   const [halaman, setHalaman] = useState(1);
   const [terbuka, setTerbuka] = useState<Set<PerisetRingkas["id"]>>(() => new Set());
+  const [draftYearsById, setDraftYearsById] = useState<Record<string, number[]>>({});
+  const [savingYearsFor, setSavingYearsFor] = useState<string | null>(null);
+  const [yearSaveError, setYearSaveError] = useState<{ id: string; message: string } | null>(null);
+  const [yearSavedFor, setYearSavedFor] = useState<string | null>(null);
 
   const q = kecil(cari);
   const dbTampil = q
@@ -45,6 +55,33 @@ export function DaftarPerisetTable({
       else next.add(id);
       return next;
     });
+
+  const toggleDetail = (p: PerisetRingkas) => {
+    if (!terbuka.has(p.id)) {
+      setDraftYearsById((prev) => ({
+        ...prev,
+        [p.id]: [...(p.visibleLogbookYears ?? globalYears)],
+      }));
+      setYearSaveError(null);
+      setYearSavedFor(null);
+    }
+    ubahTerbuka(p.id);
+  };
+
+  const saveYears = async (id: string, years: number[] | null) => {
+    setSavingYearsFor(id);
+    setYearSaveError(null);
+    setYearSavedFor(null);
+    try {
+      await onSaveYears(id, years);
+      setDraftYearsById((prev) => ({ ...prev, [id]: [...(years ?? globalYears)] }));
+      setYearSavedFor(id);
+    } catch (err) {
+      setYearSaveError({ id, message: (err as Error).message });
+    } finally {
+      setSavingYearsFor(null);
+    }
+  };
 
   return (
     <section className="overflow-hidden rounded-[18px] bg-white shadow-[0_6px_18px_rgba(27,63,120,0.14)]">
@@ -102,9 +139,9 @@ export function DaftarPerisetTable({
                         <td className="px-4 py-3">
                           <button
                             type="button"
-                            onClick={() => ubahTerbuka(p.id)}
+                            onClick={() => toggleDetail(p)}
                             aria-expanded={buka}
-                            aria-label={`${buka ? "Sembunyikan" : "Lihat"} aktivitas ${p.nama}`}
+                            aria-label={`${buka ? "Sembunyikan" : "Lihat"} detail ${p.nama}`}
                             className="flex items-start gap-2 text-left"
                           >
                             <span
@@ -173,34 +210,102 @@ export function DaftarPerisetTable({
                       {buka && (
                         <tr className="bg-[#f5f8fd]">
                           <td colSpan={5} className="px-4 pb-4 pt-1 sm:pl-16">
-                            {p.aktivitas.length === 0 ? (
-                              <p className="text-xs italic text-slate-400">Belum ada aktivitas.</p>
-                            ) : (
-                              <ul className="space-y-1.5">
-                                {p.aktivitas.map((a) => (
-                                  <li key={a.id} className="flex items-start gap-2 rounded-lg border border-[#e5edf8] bg-white px-3 py-2">
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-[13px] font-semibold [overflow-wrap:anywhere]">
-                                        {a.judul || "(tanpa judul)"}
-                                      </p>
-                                      <p className="text-[11px] text-slate-500">
-                                        {a.status || "Status belum diisi"} · {a.progres}%
-                                      </p>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        onRequestDelete({ sumber: "db", tipe: "aktivitas", id: a.id, judul: a.judul, nama: p.nama })
-                                      }
-                                      aria-label={`Hapus aktivitas ${a.judul}`}
-                                      className="shrink-0 rounded-full px-3 py-1 text-xs font-bold text-[#991b1b] hover:bg-[#fee2e2]"
-                                    >
-                                      Hapus
-                                    </button>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
+                            <div className="rounded-xl border border-[#d8e3f2] bg-white p-3 sm:p-4">
+                              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                <div>
+                                  <p className="text-xs font-extrabold text-[#1b3560]">Tahun yang tampil di logbook</p>
+                                  <p className="mt-1 text-[11px] text-slate-500">
+                                    {p.visibleLogbookYears === null
+                                      ? "Akun ini mengikuti pengaturan global."
+                                      : "Akun ini menggunakan pilihan tahun khusus."}
+                                  </p>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => void saveYears(p.id, draftYearsById[p.id] ?? p.visibleLogbookYears ?? globalYears)}
+                                    disabled={savingYearsFor !== null}
+                                    className="rounded-full bg-[#1f4e8c] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#173c70] disabled:opacity-50"
+                                  >
+                                    {savingYearsFor === p.id ? "Menyimpan…" : "Simpan pilihan"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void saveYears(p.id, null)}
+                                    disabled={savingYearsFor !== null || p.visibleLogbookYears === null}
+                                    className="rounded-full border border-[#9db8e0] px-3 py-1.5 text-[11px] font-bold text-[#1f4e8c] hover:bg-[#f5f8fd] disabled:opacity-50"
+                                  >
+                                    Gunakan global
+                                  </button>
+                                </div>
+                              </div>
+
+                              {availableYears.length === 0 ? (
+                                <p className="mt-3 text-xs text-slate-500">Belum ada tahun aktivitas.</p>
+                              ) : (
+                                <fieldset className="mt-3 flex flex-wrap gap-x-5 gap-y-2" disabled={savingYearsFor !== null}>
+                                  <legend className="sr-only">Pilih tahun logbook {p.nama}</legend>
+                                  {availableYears.map((year) => {
+                                    const selectedYears = draftYearsById[p.id] ?? p.visibleLogbookYears ?? globalYears;
+                                    return (
+                                      <label key={year} className="inline-flex items-center gap-2 text-xs text-[#1b3560]">
+                                        <input
+                                          type="checkbox"
+                                          checked={selectedYears.includes(year)}
+                                          onChange={() =>
+                                            setDraftYearsById((prev) => ({
+                                              ...prev,
+                                              [p.id]: selectedYears.includes(year)
+                                                ? selectedYears.filter((value) => value !== year)
+                                                : [...selectedYears, year].sort((a, b) => a - b),
+                                            }))
+                                          }
+                                          className="h-4 w-4 accent-[#1f4e8c]"
+                                        />
+                                        {year}
+                                      </label>
+                                    );
+                                  })}
+                                </fieldset>
+                              )}
+                              {yearSaveError?.id === p.id && (
+                                <p role="alert" className="mt-3 text-xs font-semibold text-red-700">{yearSaveError.message}</p>
+                              )}
+                              {yearSavedFor === p.id && (
+                                <p role="status" className="mt-3 text-xs font-semibold text-green-700">Pengaturan tahun tersimpan.</p>
+                              )}
+                            </div>
+
+                            <div className="mt-4">
+                              {p.aktivitas.length === 0 ? (
+                                <p className="text-xs italic text-slate-400">Belum ada aktivitas.</p>
+                              ) : (
+                                <ul className="space-y-1.5">
+                                  {p.aktivitas.map((a) => (
+                                    <li key={a.id} className="flex items-start gap-2 rounded-lg border border-[#e5edf8] bg-white px-3 py-2">
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-[13px] font-semibold [overflow-wrap:anywhere]">
+                                          {a.judul || "(tanpa judul)"}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500">
+                                          {a.status || "Status belum diisi"} · {a.progres}%
+                                        </p>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onRequestDelete({ sumber: "db", tipe: "aktivitas", id: a.id, judul: a.judul, nama: p.nama })
+                                        }
+                                        aria-label={`Hapus aktivitas ${a.judul}`}
+                                        className="shrink-0 rounded-full px-3 py-1 text-xs font-bold text-[#991b1b] hover:bg-[#fee2e2]"
+                                      >
+                                        Hapus
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       )}

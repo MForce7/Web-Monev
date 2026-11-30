@@ -5,11 +5,13 @@ import type { ActivityEntry } from '../types/monev'
 import type { MonthData } from '../components/logbook/logbookTable/MonthlyLogTable'
 
 import { fetchProfileWithActivities, updateActivityHeaderInDb, type ProfileInfo } from './supabaseLogbookData'
+import { fetchGlobalLogbookYears } from './supabaseYearSettings'
 
 
 interface LogbookDataValue {
   profile: ProfileInfo | null
   activities: ActivityEntry[]
+  globalLogbookYears: number[]
   loading: boolean
   error: string | null
   headerSaveError: string | null 
@@ -26,6 +28,7 @@ export function LogbookDataProvider({ children }: { children: ReactNode }) {
 
   const [profile, setProfile] = useState<ProfileInfo | null>(null)
   const [activities, setActivities] = useState<ActivityEntry[]>([])
+  const [globalLogbookYears, setGlobalLogbookYears] = useState<number[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
@@ -39,6 +42,7 @@ export function LogbookDataProvider({ children }: { children: ReactNode }) {
     if (!userId) {
       setProfile(null)
       setActivities([])
+      setGlobalLogbookYears([])
       setLoading(false)
       setError(null)
       return
@@ -48,11 +52,12 @@ export function LogbookDataProvider({ children }: { children: ReactNode }) {
     setLoading(true)
     setError(null)
 
-    fetchProfileWithActivities(userId)
-      .then(({ profile, activities }) => {
+    Promise.all([fetchProfileWithActivities(userId), fetchGlobalLogbookYears()])
+      .then(([{ profile, activities }, years]) => {
         if (cancelled) return
         setProfile(profile)
         setActivities(activities)
+        setGlobalLogbookYears(years)
       })
       .catch((err: Error) => {
         if (!cancelled) setError(err.message)
@@ -96,7 +101,17 @@ export function LogbookDataProvider({ children }: { children: ReactNode }) {
 
   return (
     <LogbookDataContext.Provider
-      value={{ profile, activities, loading, error, headerSaveError, refetch, updateActivityHeader, updateActivityMonthly }}
+      value={{
+        profile,
+        activities,
+        globalLogbookYears,
+        loading,
+        error,
+        headerSaveError,
+        refetch,
+        updateActivityHeader,
+        updateActivityMonthly,
+      }}
     >
       {children}
     </LogbookDataContext.Provider>

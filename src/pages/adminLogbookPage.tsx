@@ -4,8 +4,10 @@ import { fetchAllResearcherProfiles, type AdminProfileSummary } from '../lib/sup
 import { fetchProfileWithActivities, updateActivityHeaderInDb } from '../lib/supabaseLogbookData'
 import type { ActivityEntry } from '../types/monev'
 import type { MonthData } from '../components/logbook/logbookTable/MonthlyLogTable'
+import { useYear } from '../lib/YearContext'
 
 export default function AdminLogbookPage() {
+  const { year } = useYear()
   const [profiles, setProfiles] = useState<AdminProfileSummary[]>([])
   const [profilesLoading, setProfilesLoading] = useState(true)
   const [profilesError, setProfilesError] = useState<string | null>(null)
@@ -40,6 +42,7 @@ export default function AdminLogbookPage() {
   }, [profiles, search, unitKerjaFilter])
 
   const selectedProfile = profiles.find((p) => p.id === selectedUserId) ?? null
+  const activitiesForYear = activities.filter((activity) => activity.header.tahunPelaksanaan === year)
 
   useEffect(() => {
     if (!selectedUserId) {
@@ -108,7 +111,7 @@ export default function AdminLogbookPage() {
       {!profilesLoading && !profilesError && (
         <>
           {/* Tampilan kartu untuk HP */}
-          <div className="space-y-2 md:hidden">
+          <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1 md:hidden">
             {filteredProfiles.length === 0 && (
               <div className="rounded-xl border border-slate-200 bg-white px-4 py-4 text-center text-sm text-slate-400">
                 Tidak ada user yang cocok.
@@ -146,9 +149,9 @@ export default function AdminLogbookPage() {
           </div>
 
           {/* Tampilan tabel untuk tablet dan desktop */}
-          <div className="hidden overflow-hidden overflow-x-auto rounded-xl border border-slate-200 md:block">
+          <div className="hidden max-h-[60vh] overflow-auto rounded-xl border border-slate-200 md:block">
             <table className="w-full min-w-[560px] text-sm">
-              <thead className="bg-slate-50 text-slate-600">
+              <thead className="sticky top-0 bg-slate-50 text-slate-600">
                 <tr>
                   <th className="px-4 py-2 text-left font-semibold">Nama</th>
                   <th className="px-4 py-2 text-left font-semibold">Unit Kerja</th>
@@ -193,7 +196,7 @@ export default function AdminLogbookPage() {
         <div className="min-w-0 space-y-5 sm:space-y-6">
           <div className="flex items-start justify-between gap-3">
             <h2 className="min-w-0 break-words text-base font-bold text-slate-800 sm:text-lg">
-              Logbook — {selectedProfile?.fullName || selectedUserId}
+              Logbook — {selectedProfile?.fullName || selectedUserId} ({year})
             </h2>
             <button
               type="button"
@@ -213,7 +216,11 @@ export default function AdminLogbookPage() {
             <p className="text-sm text-slate-500">User ini belum punya aktivitas.</p>
           )}
 
-          {activities.map((activity) => (
+          {!activitiesLoading && !activitiesError && activities.length > 0 && activitiesForYear.length === 0 && (
+            <p className="text-sm text-slate-500">User ini belum punya aktivitas pada tahun {year}.</p>
+          )}
+
+          {activitiesForYear.map((activity) => (
             <ActivityHeader
               key={activity.id}
               activityId={activity.id}

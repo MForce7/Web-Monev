@@ -69,6 +69,7 @@ function petaStatusOutput(jenis: string, s: string): string | null {
   if (persis) return persis
 
   const aturan: [RegExp, RegExp][] = [
+    [/perencanaan|persiapan/, /^perencanaan$/],
     [/publish|terbit/, /^published$/],
     [/granted|diberi/, /granted|diberi/],
     [/regist|terdaftar/, /terdaftar|registered/],
@@ -473,7 +474,7 @@ Pemetaan jenis output dari Excel (periset menulis bebas, petakan berdasarkan mak
 - Purwarupa / Prototipe = Purwarupa; Model = Model
 - DESAIN INDUSTRI: ABAIKAN. Bukan KI dan tidak masuk logbook. Jangan buat output atau target untuknya, cukup catat di catatanImport (sebut bulan dan judulnya)
 - "Naskah Kebijakan ..." belum ada di sistem: kosongkan jenis dan catat di catatanImport
-Pemetaan status output: pilih status dari daftar jenis itu yang maknanya paling dekat. Draft/Drafting = Draf (Purwarupa dan Model tidak punya Draf, pakai Desain); Submit/Submitted/Final submit = Submitted (Publikasi) atau Submit Intipdaqu (KI/Paten/Hak Cipta); Reviewed/Under review = Under Review; Accepted/Diterima = Accepted; Published/Terbit = Published; Registered/Terdaftar = Terdaftar DJKI; Granted = Granted/Diberi; Gambar Desain/Design = Desain; Manufaktur/Manufakturing/Perakitan/Fabrikasi = Manufaktur; Testing/Uji/Selesai = Pengujian/Selesai Uji; Belum Mulai = status pertama dari jenisnya. Jika tidak ada yang cocok, kosongkan status dan catat di catatanImport.
+Pemetaan status output: pilih status dari daftar jenis itu yang maknanya paling dekat. Perencanaan/Persiapan = Perencanaan; Draft/Drafting = Draf (Purwarupa dan Model tidak punya Draf, pakai Desain); Submit/Submitted/Final submit = Submitted (Publikasi) atau Submit Intipdaqu (KI/Paten/Hak Cipta); Reviewed/Under review = Under Review; Accepted/Diterima = Accepted; Published/Terbit = Published; Registered/Terdaftar = Terdaftar DJKI; Granted = Granted/Diberi; Gambar Desain/Design = Desain; Manufaktur/Manufakturing/Perakitan/Fabrikasi = Manufaktur; Testing/Uji/Selesai = Pengujian/Selesai Uji; Belum Mulai = status pertama dari jenisnya. Jika tidak ada yang cocok, kosongkan status dan catat di catatanImport.
 
 Aturan angka: 0.1 menjadi 10, "40 %" menjadi 40, 70 tetap 70, 1.0 menjadi 100. Teks bukan angka di kolom persen menjadi 0 dan dicatat di catatanImport.
 

@@ -21,6 +21,7 @@ export interface ProfileInfo {
   satuanKerja: string
   role: string
   avatarFileId: string | null
+  visibleLogbookYears: number[] | null
 }
 
 export type HasilSimpanImportLogbook = {
@@ -129,11 +130,12 @@ interface ProfileRow {
   satuan_kerja: string | null
   role: string | null
   avatar_file_id: string | null
+  visible_logbook_years: number[] | null
   activities: ActivityRow[] | null
 }
 
 const SELECT_QUERY = `
-  id, full_name, unit_kerja, satuan_kerja, role, avatar_file_id,
+  id, full_name, unit_kerja, satuan_kerja, role, avatar_file_id, visible_logbook_years,
   activities (
     id, nama_ketua, unit_kerja, satuan_kerja, judul_aktivitas, tahun_pelaksanaan,
     progres_total, progres_keterangan, status_pelaksanaan,
@@ -485,6 +487,7 @@ export async function fetchProfileWithActivities(userId: string): Promise<Profil
       satuanKerja: data.satuan_kerja ?? '',
       role: data.role ?? 'researcher',
       avatarFileId: data.avatar_file_id,
+      visibleLogbookYears: data.visible_logbook_years,
     },
     activities: (data.activities ?? []).map(toActivityEntry),
   }
@@ -503,6 +506,7 @@ export interface PerisetRingkas {
   id: string
   nama: string
   unitKerja: string
+  visibleLogbookYears: number[] | null
   aktivitas: AktivitasRingkas[]
 }
 
@@ -510,6 +514,7 @@ interface ResearcherRow {
   id: string
   full_name: string | null
   unit_kerja: string | null
+  visible_logbook_years: number[] | null
   activities:
     | {
         id: string
@@ -530,7 +535,7 @@ export async function fetchAllResearchers(): Promise<PerisetRingkas[]> {
   const { data, error } = await supabase
     .from('profiles')
     .select(
-      `id, full_name, unit_kerja,
+      `id, full_name, unit_kerja, visible_logbook_years,
        activities ( id, nama_ketua, judul_aktivitas, status_pelaksanaan, progres_total )`,
     )
      .eq('role', 'researcher')   // ⬅️ tambahkan baris ini
@@ -550,6 +555,7 @@ export async function fetchAllResearchers(): Promise<PerisetRingkas[]> {
       id: r.id,
       nama: r.full_name || r.activities?.[0]?.nama_ketua || '',
       unitKerja: r.unit_kerja ?? '',
+      visibleLogbookYears: r.visible_logbook_years,
       aktivitas,
     }
   })
