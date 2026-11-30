@@ -291,6 +291,7 @@ export default function ActivityHeader({
               activityId={activityId}
               initialData={monthlyData}
               onSave={onMonthlySave}
+              isAdmin={isAdmin}
             />
           </div>
         </div>

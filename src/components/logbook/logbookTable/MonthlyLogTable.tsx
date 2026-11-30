@@ -25,9 +25,10 @@ interface Props {
   activityId?: string
   initialData: MonthData[]
   onSave?(updatedData: MonthData[]): void
+  isAdmin?: boolean
 }
 
-export default function MonthlyLogTable({ activityId, initialData, onSave }: Props) {
+export default function MonthlyLogTable({ activityId, initialData, onSave, isAdmin = false }: Props) {
   const [rows, setRows] = useState(initialData)
   const [savingIndex, setSavingIndex] = useState<number | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -202,6 +203,7 @@ export default function MonthlyLogTable({ activityId, initialData, onSave }: Pro
                   month={m}
                   onSave={(next) => commit(i, next)}
                   onClear={() => commit(i, emptyMonth(m.bulan))}
+                  isAdmin={isAdmin}
                 />
               ))}
             </tbody>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { clampPercent, emptyMonth, type Attachment, type MonevMonth, type MonthOutput } from '@/types/monev'
 import { AttachmentEditor, AttachmentList } from './Attachments'
-import { defaultStatus, hasKeterangan, statusOptions, statusTone } from '@lib/config'
+import { defaultStatus, hasKeterangan, JENIS_OUTPUT, statusOptions, statusTone } from '@lib/config'
 import { CELL_INPUT, Dash, JenisOptions, PercentInput } from '@lib/shared'
 
 /** MonevMonth sudah mendukung status bebas per jenis + keterangan opsional + outputTambahan secara native */
@@ -23,6 +23,21 @@ const BTN = {
 
 const blankOutput = (): MonthOutput => ({ ...emptyMonth('').output, status: '', keterangan: '' })
 const outputsOf = (m: MonthData) => [m.output, ...(m.outputTambahan ?? [])]
+const prepareUserOutput = (output: MonthOutput): MonthOutput => {
+  const jenis = output.jenis || JENIS_OUTPUT[0]
+  return {
+    ...output,
+    jenis,
+    status: !output.status || output.status === 'Belum Mulai'
+      ? defaultStatus(jenis, '')
+      : output.status,
+  }
+}
+const prepareUserMonth = (month: MonthData): MonthData => ({
+  ...month,
+  output: prepareUserOutput(month.output),
+  outputTambahan: month.outputTambahan?.map(prepareUserOutput),
+})
 
 /** Teks biasa saat dilihat, input/textarea saat diedit */
 function TextField({ editing, value, onChange, multiline }: {
@@ -53,9 +68,10 @@ interface Props {
   month: MonthData
   onSave: (next: MonthData) => void
   onClear: () => void
+  isAdmin?: boolean
 }
 
-export default function MonthRow({ month, onSave, onClear }: Props) {
+export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Props) {
   const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState(month)
 
@@ -96,12 +112,13 @@ export default function MonthRow({ month, onSave, onClear }: Props) {
 
   /** Tambah baris output; bila belum edit, otomatis masuk mode edit */
   const addOutput = () => {
-    const base = isEditing ? draft : month
-    setDraft({ ...base, outputTambahan: [...(base.outputTambahan ?? []), blankOutput()] })
+    const base = isEditing ? draft : isAdmin ? month : prepareUserMonth(month)
+    const output = isAdmin ? blankOutput() : prepareUserOutput(blankOutput())
+    setDraft({ ...base, outputTambahan: [...(base.outputTambahan ?? []), output] })
     setIsEditing(true)
   }
 
-  const startEdit = () => { setDraft(month); setIsEditing(true) }
+  const startEdit = () => { setDraft(isAdmin ? month : prepareUserMonth(month)); setIsEditing(true) }
   const handleSave = () => { onSave(draft); setIsEditing(false) }
   const handleClear = () => window.confirm(`Kosongkan seluruh isian bulan ${month.bulan}?`) && onClear()
 
@@ -115,6 +132,9 @@ export default function MonthRow({ month, onSave, onClear }: Props) {
     <>
       {outputs.map((out, i) => {
         const first = i === 0
+        const displayStatus = !isAdmin && out.status === 'Belum Mulai'
+          ? defaultStatus(out.jenis, '')
+          : out.status
         const cell = `${CELL} border-b ${i === span - 1 ? 'border-slate-200' : 'border-dashed border-slate-300'}` // antar-output putus-putus
 
         return (
@@ -150,7 +170,7 @@ export default function MonthRow({ month, onSave, onClear }: Props) {
               )}
               {isEditing ? (
                 <select value={out.jenis} onChange={(e) => changeJenis(i, out, e.target.value)} className={CELL_INPUT}>
-                  <option value="">– Pilih –</option>
+                  {isAdmin && <option value="">– Pilih –</option>}
                   <JenisOptions current={out.jenis} />
                 </select>
               ) : (
@@ -173,16 +193,20 @@ export default function MonthRow({ month, onSave, onClear }: Props) {
                     onChange={(e) => setOutputAt(i, { status: e.target.value })}
                     className={CELL_INPUT}
                   >
-                    <option value="">– Pilih –</option>
-                    {statusOptions(out.jenis, out.status).map((s) => <option key={s} value={s}>{s}</option>)}
+                    {isAdmin && <option value="">– Pilih –</option>}
+                    {statusOptions(out.jenis, out.status)
+                      .filter((status) => isAdmin || status !== 'Belum Mulai')
+                      .map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                   {hasKeterangan(out.jenis) && (
                     <textarea rows={2} value={out.keterangan ?? ''} onChange={(e) => setOutputAt(i, { keterangan: e.target.value })} placeholder="Keterangan" className={CELL_INPUT} />
                   )}
                 </div>
-              ) : out.jenis && out.status ? (
+              ) : out.jenis && (out.status || !isAdmin) ? (
                 <>
-                  <span className={`inline-block max-w-full px-2 py-0.5 rounded-full border text-[10px] font-medium leading-snug break-words ${statusTone(out.status)}`}>{out.status}</span>
+                  <span className={`inline-block max-w-full px-2 py-0.5 rounded-full border text-[10px] font-medium leading-snug break-words ${statusTone(displayStatus)}`}>
+                    {displayStatus || <Dash />}
+                  </span>
                   {hasKeterangan(out.jenis) && out.keterangan && (
                     <p className="mt-1 text-[10px] text-slate-500 whitespace-pre-line break-words">{out.keterangan}</p>
                   )}
