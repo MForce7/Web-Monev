@@ -1,0 +1,171 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+const BULAN = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+
+const KOLOM_WAJIB = [
+  "Uraian Kemajuan Aktivitas",
+  "Kendala Ditemui",
+  "Mitigasi / Rencana Tindak Lanjut",
+  "Data Dukung Progres",
+  "Jenis Output",
+  "Judul Output",
+  "Status",
+  "Presentase Progress (%)",
+  "Output Data Dukung",
+];
+
+type StatusPantau = "Lengkap" | "Belum Lengkap" | "Kosong";
+type Sel = { status: StatusPantau; belumSesuai: string[] };
+type SupportFileKategoriRow = { kategori: "aktivitas" | "output" };
+
+type MonthlyReportRow = {
+  bulan: number;
+  uraian: string | null;
+  kendala: string | null;
+  mitigasi: string | null;
+  output_jenis: string | null;
+  output_judul: string | null;
+  output_status: string | null;
+  output_capaian: number | null;
+  support_files: SupportFileKategoriRow[] | null;
+};
+
+type ActivityRow = {
+  id: string;
+  nama_ketua: string | null;
+  unit_kerja: string | null;
+  judul_aktivitas: string | null;
+  monthly_reports: MonthlyReportRow[] | null;
+};
+
+function response(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+function periksaIsi(isi?: Record<string, unknown>): Sel {
+  if (!isi) return { status: "Kosong", belumSesuai: ["Semua kolom kosong"] };
+
+  const kosong = KOLOM_WAJIB.filter((k) => {
+    const value = isi[k];
+    return value === undefined || value === null || String(value).trim() === "";
+  });
+
+  if (kosong.length === KOLOM_WAJIB.length) return { status: "Kosong", belumSesuai: ["Semua kolom kosong"] };
+  if (kosong.length) return { status: "Belum Lengkap", belumSesuai: kosong };
+  return { status: "Lengkap", belumSesuai: [] };
+}
+
+function adaFile(files: SupportFileKategoriRow[] | null, kategori: "aktivitas" | "output"): boolean {
+  return !!files?.some((file) => file.kategori === kategori);
+}
+
+function toIsi(row: MonthlyReportRow | undefined): Record<string, unknown> | undefined {
+  if (!row) return undefined;
+
+  return {
+    "Uraian Kemajuan Aktivitas": row.uraian,
+    "Kendala Ditemui": row.kendala,
+    "Mitigasi / Rencana Tindak Lanjut": row.mitigasi,
+    "Data Dukung Progres": adaFile(row.support_files, "aktivitas") ? "ada" : "",
+    "Jenis Output": row.output_jenis,
+    "Judul Output": row.output_judul,
+    "Status": row.output_status,
+    "Presentase Progress (%)": row.output_capaian,
+    "Output Data Dukung": adaFile(row.support_files, "output") ? "ada" : "",
+  };
+}
+
+function toBarisPantau(row: ActivityRow) {
+  const byBulan = new Map((row.monthly_reports ?? []).map((report) => [report.bulan, report]));
+  const bulan: Record<string, Sel> = {};
+
+  BULAN.forEach((namaBulan, index) => {
+    bulan[namaBulan] = periksaIsi(toIsi(byBulan.get(index + 1)));
+  });
+
+  return {
+    id: row.id,
+    nama: row.nama_ketua ?? "",
+    judul: row.judul_aktivitas ?? "",
+    pusatRiset: row.unit_kerja ?? "",
+    bulan,
+  };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  try {
+    const authorization = req.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return response({ error: "Sesi login tidak ditemukan." }, 401);
+    }
+
+    const token = authorization.slice(7);
+    const {
+      data: { user },
+      error: authError,
+    } = await adminClient.auth.getUser(token);
+
+    if (authError || !user) {
+      return response({ error: "Sesi login tidak valid." }, 401);
+    }
+
+    const body: unknown = await req.json();
+    if (
+      typeof body !== "object" ||
+      body === null ||
+      !("year" in body) ||
+      typeof body.year !== "number" ||
+      !Number.isInteger(body.year) ||
+      body.year < 2000 ||
+      body.year > 2100
+    ) {
+      return response({ error: "Tahun pemantauan tidak valid." }, 400);
+    }
+
+    const year = body.year;
+    const { data, error } = await adminClient
+      .from("activities")
+      .select(`
+        id, nama_ketua, unit_kerja, judul_aktivitas,
+        monthly_reports (
+          bulan, uraian, kendala, mitigasi,
+          output_jenis, output_judul, output_status, output_capaian,
+          support_files ( kategori )
+        )
+      `)
+      .eq("tahun_pelaksanaan", year)
+      .order("nama_ketua", { ascending: true });
+
+    if (error) throw new Error(error.message);
+
+    const rows = (data ?? []) as unknown as ActivityRow[];
+    return response({ success: true, data: rows.map(toBarisPantau) });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Terjadi kesalahan pada server.";
+    console.error("pemantauan-status error:", error);
+    return response({ error: message }, 400);
+  }
+});

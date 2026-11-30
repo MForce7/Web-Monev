@@ -437,9 +437,37 @@ export default function ImportJson() {
     }
   };
 
+  const salinKeClipboardLokal = (text: string) => {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+
+    try {
+      if (!document.execCommand("copy")) {
+        throw new Error("Browser tidak mendukung penyalinan teks.");
+      }
+    } finally {
+      textarea.remove();
+    }
+  };
+
   const salinPrompt = async () => {
     try {
-      await navigator.clipboard.writeText(buatPrompt(0, 0, bulanPilih));
+      const prompt = buatPrompt(0, 0, bulanPilih);
+      if (window.isSecureContext && navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(prompt);
+        } catch {
+          salinKeClipboardLokal(prompt);
+        }
+      } else {
+        salinKeClipboardLokal(prompt);
+      }
       setInfo(
         `Prompt untuk bulan ${bulanPilih}, semua ketua, sudah disalin. Tempel ke AI bersama file Excel, lalu unggah JSON hasilnya di sini.`
       );
