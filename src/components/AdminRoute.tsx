@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { useAuth } from '../lib/AuthContext'
+import { useAuth } from '@lib/AuthContext'
 
 export default function AdminRoute() {
   const { session, sessionLoading, role, roleLoading } = useAuth()

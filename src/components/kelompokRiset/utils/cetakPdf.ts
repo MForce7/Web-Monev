@@ -2,11 +2,11 @@ import type { UserOptions } from "jspdf-autotable";
 
 import {
   KOLOM,
-} from "../constants";
+} from "@components/kelompokRiset/constants";
 
 import type {
   PusatTampil,
-} from "../types";
+} from "@components/kelompokRiset/types";
 
 export async function cetakPdf(
   pusat: string,

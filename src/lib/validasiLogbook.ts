@@ -1,7 +1,7 @@
 import { JENIS_OUTPUT, hasKeterangan, statusOptions } from './config'
 import { BULAN } from './LogbookData'
-import { STATUS_PELAKSANAAN, type Attachment, type HeaderData } from '../types/monev'
-import type { MonthData } from '../components/logbook/logbookTable/MonthlyLogTable'
+import { STATUS_PELAKSANAAN, type Attachment, type HeaderData } from '@/types/monev'
+import type { MonthData } from '@components/logbook/logbookTable/MonthlyLogTable'
 
 export type Masalah = { level: 'galat' | 'peringatan'; pesan: string }
 export interface EntriLogbook { header: HeaderData; bulanan: MonthData[]; catatanImport?: string[] }

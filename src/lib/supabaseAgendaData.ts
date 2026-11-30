@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Agenda } from '../components/dashboard_2/calendarbox'
+import type { Agenda } from '@components/dashboard_2/calendarbox'
 
 interface AgendaRow {
   id: string

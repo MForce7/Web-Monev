@@ -1,16 +1,16 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ReactNode } from "react";
 import type { UserOptions } from "jspdf-autotable";
-import InstansiBar from "../components/rekapitulasi/InstansiBar.tsx";
-import Dropdown from "../components/rekapitulasi/Dropdown.tsx";
-import ImportRekapPendanaanModal from "../components/rekapitulasi/ImportRekapPendanaanModal";
-import { parseFileRekapPendanaan } from "../lib/excelRekapPendanaan";
+import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
+import Dropdown from "@components/rekapitulasi/Dropdown.tsx";
+import ImportRekapPendanaanModal from "@components/rekapitulasi/ImportRekapPendanaanModal";
+import { parseFileRekapPendanaan } from "@lib/excelRekapPendanaan";
 import {
   ambilRekapPendanaan,
   simpanSemuaRekapPendanaan,
   type RekapPendanaanRecord,
   type SkemaPendanaan,
-} from "../lib/supabaseRekapPendanaan";
+} from "@lib/supabaseRekapPendanaan";
 
 /* ---------- Data rekap pendanaan dari Supabase ---------- */
 type Skema = SkemaPendanaan;

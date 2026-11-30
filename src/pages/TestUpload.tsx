@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { supabase } from '@lib/supabase'
 // import { uploadSupportFile } from '../lib/uploadSupportFile'
-import type { SupportFile } from '../lib/uploadSupportFile'
-import { openDriveFile } from '../lib/driveApi'
-import { uploadSupportFile, deleteSupportFile } from '../lib/uploadSupportFile'
+import type { SupportFile } from '@lib/uploadSupportFile'
+import { openDriveFile } from '@lib/driveApi'
+import { uploadSupportFile, deleteSupportFile } from '@lib/uploadSupportFile'
 
 export default function TestUpload() {
   const [session, setSession] = useState<Session | null>(null)

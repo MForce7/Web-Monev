@@ -1,4 +1,4 @@
-import type { Kategori, KategoriKey, TargetRealisasi, TriwulanData } from "../types/dashboard";
+import type { Kategori, KategoriKey, TargetRealisasi, TriwulanData } from "@/types/dashboard";
 
 const ORPA_SERIES = ["publikasi", "purwarupa", "ki"] as const satisfies readonly KategoriKey[];
 const EMPTY: TargetRealisasi = { target: 0, realisasi: 0 };

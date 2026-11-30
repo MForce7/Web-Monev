@@ -1,5 +1,5 @@
 import Tabel from "./tabel.tsx";
-import type { BarisLogbookRekap } from "../../lib/supabaseRekapitulasi";
+import type { BarisLogbookRekap } from "@lib/supabaseRekapitulasi";
 
 type Props = {
   bulan: string | null;

@@ -1,51 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
-import { GRAD_CARD } from "../../config/Warna.ts";
-import { JUMLAH_BARIS_KOSONG } from "../../config/Datacontoh.ts";
-import rekapOutput from "../../data/rekapOutput.json";
-import { unduhExcelPemantauan } from "../dashboard_2/pemantauan/unduhExcelPemantauan.ts";
+import { GRAD_CARD } from "@config/Warna.ts";
+import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
+import rekapOutput from "@data/rekapOutput.json";
+import { unduhExcelPemantauan } from "@components/dashboard_2/pemantauan/unduhExcelPemantauan.ts";
 import DropdownPusatRiset from "./DropdownPusatRiset.tsx";
-
-const BULAN = [
-  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
-];
-
-/* ---------- Tipe data ---------- */
-type StatusPantau = "Lengkap" | "Belum Lengkap" | "Kosong";
-type Sel = { status?: StatusPantau; belumSesuai?: string[] | string | number };
-type BarisPantau = {
-  id: string | number;
-  nama: string;
-  pusatRiset?: string;
-  bulan?: Record<string, Sel>; // mis. { Januari: { status: "Lengkap" } }
-};
-
-/* ---------- Pemeriksa isi logbook ----------
-   Hubungkan ke data logbook: kirim isian satu ketua tim di satu bulan, hasilnya langsung
-   berupa status + daftar kolom yang belum diisi. Sesuaikan nama kunci dengan data logbook. */
-const KOLOM_WAJIB = [
-  "Uraian Kemajuan Aktivitas",
-  "Kendala Ditemui",
-  "Mitigasi / Rencana Tindak Lanjut",
-  "Data Dukung Progres",
-  "Jenis Output",
-  "Judul Output",
-  "Status",
-  "Presentase Progress (%)",
-  "Output Data Dukung",
-];
-
-export function periksaIsi(isi?: Partial<Record<string, string | number | null>>): Sel {
-  if (!isi) return { status: "Kosong", belumSesuai: ["Semua kolom kosong"] };
-  const kosong = KOLOM_WAJIB.filter((k) => {
-    const v = isi[k];
-    return v === undefined || v === null || String(v).trim() === "";
-  });
-  if (kosong.length === KOLOM_WAJIB.length) return { status: "Kosong", belumSesuai: ["Semua kolom kosong"] };
-  if (kosong.length) return { status: "Belum Lengkap", belumSesuai: kosong };
-  return { status: "Lengkap", belumSesuai: [] };
-}
+import { cetakPdfPemantauan, BULAN, daftar } from "@lib/pemantauan";
+import type { BarisPantau, StatusPantau } from "@/types/pemantauan";
 
 /* ---------- Data ----------
    Diambil dari rekapOutput.json -> "pemantauan". Edit datanya di file JSON itu. */
@@ -58,147 +19,6 @@ const WARNA_STATUS: Record<StatusPantau, string> = {
   "Belum Lengkap": "bg-[#fef3c7] text-[#92400e]",
   Kosong: "bg-[#fee2e2] text-[#991b1b]",
 };
-
-const daftar = (v?: string[] | string | number): string[] =>
-  Array.isArray(v) ? v : v === undefined || v === "" ? [] : [String(v)];
-
-/* ---------- Cetak PDF ---------- */
-async function cetakPdf(pusatRiset: string, data: BarisPantau[]) {
-  // Dimuat saat dibutuhkan saja, supaya halaman tidak berat
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
-
-  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-  const lebar = doc.internal.pageSize.getWidth();
-  const tinggi = doc.internal.pageSize.getHeight();
-  const tanggal = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  const namaFile = pusatRiset.replace(/[^\w]+/g, "-");
-
-  // Kop
-  doc.setFillColor(27, 63, 120);
-  doc.rect(0, 0, lebar, 22, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text("Rekap Pemantauan Pengisian Logbook", 14, 10);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text(pusatRiset, 14, 16.5);
-  doc.text(`Dicetak ${tanggal}`, lebar - 14, 16.5, { align: "right" });
-
-  if (data.length === 0) {
-    doc.setTextColor(27, 53, 96);
-    doc.setFontSize(10);
-    doc.text("Belum ada data pemantauan untuk pusat riset ini.", 14, 34);
-    doc.save(`Rekap-Pemantauan-${namaFile}.pdf`);
-    return;
-  }
-
-  // Total per status
-  const total: Record<StatusPantau, number> = { Lengkap: 0, "Belum Lengkap": 0, Kosong: 0 };
-  data.forEach((d) =>
-    BULAN.forEach((b) => {
-      const s = d.bulan?.[b]?.status;
-      if (s) total[s]++;
-    })
-  );
-  doc.setTextColor(27, 53, 96);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text(
-    `Ketua tim: ${data.length}    Lengkap: ${total.Lengkap}    Belum lengkap: ${total["Belum Lengkap"]}    Kosong: ${total.Kosong}`,
-    14,
-    29
-  );
-
-  // Bagian 1: ringkasan status per bulan
-  const SINGKAT: Record<string, string> = { Lengkap: "Lengkap", "Belum Lengkap": "Belum", Kosong: "Kosong" };
-  const WARNA_SEL: Record<string, { fill: [number, number, number]; teks: [number, number, number] }> = {
-    Lengkap: { fill: [220, 252, 231], teks: [22, 101, 52] },
-    Belum: { fill: [254, 243, 199], teks: [146, 64, 14] },
-    Kosong: { fill: [254, 226, 226], teks: [153, 27, 27] },
-  };
-
-  autoTable(doc, {
-    startY: 33,
-    head: [["No", "Nama Ketua Tim", ...BULAN.map((b) => b.slice(0, 3))]],
-    body: data.map((d, i) => [
-      String(i + 1),
-      d.nama,
-      ...BULAN.map((b) => SINGKAT[d.bulan?.[b]?.status ?? ""] ?? "-"),
-    ]),
-    styles: { fontSize: 7, cellPadding: 1.6, lineColor: [219, 230, 247], lineWidth: 0.2, textColor: [27, 53, 96], valign: "middle" },
-    headStyles: { fillColor: [27, 63, 120], textColor: 255, halign: "center" },
-    alternateRowStyles: { fillColor: [245, 248, 253] },
-    columnStyles: { 0: { cellWidth: 9, halign: "center" }, 1: { cellWidth: 60 } },
-    didParseCell: (h) => {
-      if (h.section === "body" && h.column.index >= 2) {
-        h.cell.styles.halign = "center";
-        const w = WARNA_SEL[String(h.cell.raw)];
-        if (w) {
-          h.cell.styles.fillColor = w.fill;
-          h.cell.styles.textColor = w.teks;
-          h.cell.styles.fontStyle = "bold";
-        }
-      }
-    },
-  });
-
-  // Bagian 2: rincian kolom yang belum sesuai
-  const rincian: string[][] = [];
-  data.forEach((d) =>
-    BULAN.forEach((b) => {
-      const s = d.bulan?.[b];
-      if (s?.status && s.status !== "Lengkap") {
-        rincian.push([d.nama, b, s.status, daftar(s.belumSesuai).map((x) => `• ${x}`).join("\n")]);
-      }
-    })
-  );
-
-  if (rincian.length) {
-    let y = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 33;
-    y += 10;
-    if (y > tinggi - 40) {
-      doc.addPage();
-      y = 18;
-    }
-    doc.setTextColor(27, 53, 96);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.text("Rincian yang belum sesuai", 14, y);
-
-    autoTable(doc, {
-      startY: y + 3,
-      head: [["Nama Ketua Tim", "Bulan", "Status", "Belum diisi di logbook"]],
-      body: rincian,
-      styles: { fontSize: 8, cellPadding: 2, lineColor: [219, 230, 247], lineWidth: 0.2, textColor: [27, 53, 96], valign: "top" },
-      headStyles: { fillColor: [27, 63, 120], textColor: 255 },
-      alternateRowStyles: { fillColor: [245, 248, 253] },
-      columnStyles: { 0: { cellWidth: 62 }, 1: { cellWidth: 26 }, 2: { cellWidth: 30 } },
-      didParseCell: (h) => {
-        if (h.section === "body" && h.column.index === 2) {
-          const w = WARNA_SEL[SINGKAT[String(h.cell.raw)] ?? ""];
-          if (w) {
-            h.cell.styles.fillColor = w.fill;
-            h.cell.styles.textColor = w.teks;
-            h.cell.styles.fontStyle = "bold";
-          }
-        }
-      },
-    });
-  }
-
-  // Nomor halaman
-  const n = doc.getNumberOfPages();
-  for (let i = 1; i <= n; i++) {
-    doc.setPage(i);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(120, 130, 150);
-    doc.text(`Halaman ${i} dari ${n}`, lebar - 14, tinggi - 8, { align: "right" });
-  }
-
-  doc.save(`Rekap-Pemantauan-${namaFile}-${new Date().toISOString().slice(0, 10)}.pdf`);
-}
 
 /* ---------- Tabel ---------- */
 const th = "border-r border-white/25 px-3 py-2 text-center text-[11px] font-bold text-white last:border-r-0";
@@ -265,7 +85,7 @@ export default function Tabel3({ pusatRiset, onChangePusatRiset }: Props) {
 
     try {
       setMencetak(true);
-      await cetakPdf(namaPusat, data);
+      await cetakPdfPemantauan(namaPusat, data, { includeUnitKerja: false });
     } catch (error) {
       console.error("Gagal membuat PDF:", error);
       alert("PDF gagal dibuat. Silakan coba kembali.");

@@ -14,14 +14,14 @@ import {
   GRAD_BIRU,
   GRAD_BIRU_TUA,
   lencana,
-} from "../constants";
+} from "@components/kelompokRiset/constants";
 
 import type {
   PusatTampil,
   OpsiKelompok,
   Periset,
   TujuanPindah,
-} from "../types";
+} from "@components/kelompokRiset/types";
 
 type Props = {
   tampil: PusatTampil[];

@@ -1,4 +1,4 @@
-import footBg from "../assets/foot-bg.webp";
+import footBg from "@assets/foot-bg.webp";
 
 export default function Footer() {
   return (

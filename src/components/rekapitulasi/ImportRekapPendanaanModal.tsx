@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { unduhTemplateRekapPendanaan } from "../../lib/excelRekapPendanaan";
+import { unduhTemplateRekapPendanaan } from "@lib/excelRekapPendanaan";
 
 type ModeImport = "tambah" | "ganti";
 

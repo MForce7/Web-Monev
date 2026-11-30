@@ -1,11 +1,11 @@
 import { Fragment, useMemo, useState } from "react";
-import InstansiBar from "../components/rekapitulasi/InstansiBar.tsx";
-import Dropdown from "../components/rekapitulasi/Dropdown.tsx";
-import type { Periset, PusatRiset } from "../types/periset";
-import rawData from "../data/kelompokriset.json";
-import FormTambahPeriset from "../components/daftarPeriset/FormTambahPeriset";
-import EditPeristModal from "../components/daftarPeriset/EditPeristModal";
-import RenameKelompokModal from "../components/daftarPeriset/RenameKelompokModal";
+import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
+import Dropdown from "@components/rekapitulasi/Dropdown.tsx";
+import type { Periset, PusatRiset } from "@/types/periset";
+import rawData from "@data/kelompokriset.json";
+import FormTambahPeriset from "@components/daftarPeriset/FormTambahPeriset";
+import EditPeristModal from "@components/daftarPeriset/EditPeristModal";
+import RenameKelompokModal from "@components/daftarPeriset/RenameKelompokModal";
 
 const AWAL_DATA: PusatRiset[] = (rawData as { pusatRiset: PusatRiset[] }).pusatRiset;
 

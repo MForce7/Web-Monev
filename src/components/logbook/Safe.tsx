@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { FLAGS } from '../../lib/flags'
+import { FLAGS } from '@lib/flags'
 
 class Boundary extends Component<{ name: string; row?: boolean; children: ReactNode }, { err: boolean }> {
   state = { err: false }

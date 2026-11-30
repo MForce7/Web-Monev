@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
-import type { HeaderData } from '../../types/monev'
-import { STATUS_PELAKSANAAN } from '../../types/monev'
-import { KATEGORI_PENDANAAN, UNIT_PENGAMPU_DIFA, PROGRAM_SKEMA_PENDANAAN } from '../../lib/config'
+import type { HeaderData } from '@/types/monev'
+import { STATUS_PELAKSANAAN } from '@/types/monev'
+import { KATEGORI_PENDANAAN, UNIT_PENGAMPU_DIFA, PROGRAM_SKEMA_PENDANAAN } from '@lib/config'
 import { HEADER_INPUT, Row, WRAP } from './shared'
 
 /* ───────────────────────── Bar judul (dulu HeaderBar.tsx) ───────────────────────── */

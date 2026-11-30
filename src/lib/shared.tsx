@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { clampPercent } from '../types/monev'
+import { clampPercent } from '@/types/monev'
 import { JENIS_OUTPUT } from './config'
 
 export const WRAP = '[overflow-wrap:anywhere]'

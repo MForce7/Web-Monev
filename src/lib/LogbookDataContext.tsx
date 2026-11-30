@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from './AuthContext'
 // import { fetchProfileWithActivities, type ProfileInfo } from './supabaseLogbookData'
-import type { ActivityEntry } from '../types/monev'
-import type { MonthData } from '../components/logbook/logbookTable/MonthlyLogTable'
+import type { ActivityEntry } from '@/types/monev'
+import type { MonthData } from '@components/logbook/logbookTable/MonthlyLogTable'
 
 import { fetchProfileWithActivities, updateActivityHeaderInDb, type ProfileInfo } from './supabaseLogbookData'
 import { fetchGlobalLogbookYears } from './supabaseYearSettings'

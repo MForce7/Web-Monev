@@ -2,15 +2,15 @@
 // import { GRAD_CARD } from "../../../config/Warna.ts";
 // import { JUMLAH_BARIS_KOSONG } from "../../../config/Datacontoh.ts";
 // import rekapOutput from "../../../data/rekapOutput.json";
-import DropdownPusatRiset from "../../rekapitulasi/DropdownPusatRiset.tsx";
+import DropdownPusatRiset from "@components/rekapitulasi/DropdownPusatRiset.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GRAD_CARD } from "../../../config/Warna.ts";
-import { JUMLAH_BARIS_KOSONG } from "../../../config/Datacontoh.ts";
+import { GRAD_CARD } from "@config/Warna.ts";
+import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
 // import DropdownPusatRiset from "../DropdownPusatRiset.tsx";
-import { fetchPemantauanData } from "../../../lib/supabasePemantauanData.ts";
+import { fetchPemantauanData } from "@lib/supabasePemantauanData.ts";
 import type { BarisPantau } from "./types";
 import { BULAN } from "./types";
-import { cetakPdf } from "./cetakPdf";
+import { cetakPdfPemantauan } from "@lib/pemantauan";
 import {
   th,
   td,
@@ -118,7 +118,7 @@ export default function TabelPemantauan({ pusatRiset, onChangePusatRiset }: Prop
 
     try {
       setMencetak(true);
-      await cetakPdf(namaPusat, data);
+      await cetakPdfPemantauan(namaPusat, data);
     } catch (error) {
       console.error("Gagal membuat PDF:", error);
       alert("PDF gagal dibuat. Silakan coba kembali.");

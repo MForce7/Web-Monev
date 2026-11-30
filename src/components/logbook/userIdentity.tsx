@@ -1,7 +1,7 @@
 import React from "react";
-import { useAvatar } from "../../lib/useAvatar";
-import { useLogbookData } from "../../lib/LogbookDataContext";
-import identityBackground from "../../assets/identityBackground.svg";
+import { useAvatar } from "@lib/useAvatar";
+import { useLogbookData } from "@lib/LogbookDataContext";
+import identityBackground from "@assets/identityBackground.svg";
 
 interface ProfileCardProps {
   namaKetua?: string;

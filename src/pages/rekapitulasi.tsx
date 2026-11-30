@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import Sidebar, { type PaletSidebar } from "../components/rekapitulasi/Sidebar.tsx";
-import InstansiBar from "../components/rekapitulasi/InstansiBar.tsx";
-import DropdownBulan from "../components/rekapitulasi/DropdownBulan.tsx";
-import DropdownPusatRiset from "../components/rekapitulasi/DropdownPusatRiset.tsx";
-import { CFC, RIIM, PRIS, Purwarupa, Model, Publikasi, KI, Paten, HakCipta } from "../config/Index.ts";
+import Sidebar, { type PaletSidebar } from "@components/rekapitulasi/Sidebar.tsx";
+import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
+import DropdownBulan from "@components/rekapitulasi/DropdownBulan.tsx";
+import DropdownPusatRiset from "@components/rekapitulasi/DropdownPusatRiset.tsx";
+import { CFC, RIIM, PRIS, Purwarupa, Model, Publikasi, KI, Paten, HakCipta } from "@config/Index.ts";
 import {
   fetchRekapitulasi,
   type DataRekapitulasi,
-} from "../lib/supabaseRekapitulasi";
+} from "@lib/supabaseRekapitulasi";
 
 const logbook = { CFC, RIIM, PRIS } as const; // menu yang memakai dropdown
 const output = { Purwarupa, Model, Publikasi, KI, Paten, "Hak Cipta": HakCipta } as const;

@@ -1,5 +1,5 @@
 import type { StatusPantau } from "./types";
-import type { Sel as SelEkspor, WarnaSel } from "../../../lib/eksporTabel.ts";
+import type { Sel as SelEkspor, WarnaSel } from "@lib/eksporTabel.ts";
 
 /* ---------- Tampilan status ---------- */
 export const WARNA_STATUS: Record<StatusPantau, string> = {

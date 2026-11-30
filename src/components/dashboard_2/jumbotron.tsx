@@ -1,4 +1,4 @@
-import Background from "../../assets/gedung-landing.png";
+import Background from "@assets/gedung-landing.png";
 
 export default function Jumbotron() {
   return (

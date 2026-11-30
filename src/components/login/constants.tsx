@@ -1,6 +1,6 @@
-import logoBrin from "../../assets/dashboardLogo.svg";
-import bgLeftPattern from "../../assets/login_page_background3.svg";
-import buildingPicture from "../../assets/brin_login_picture.png";
+import logoBrin from "@assets/dashboardLogo.svg";
+import bgLeftPattern from "@assets/login_page_background3.svg";
+import buildingPicture from "@assets/brin_login_picture.png";
 
 export const ASSETS = {
   bgLeft: bgLeftPattern,

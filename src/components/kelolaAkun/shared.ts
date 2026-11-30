@@ -1,10 +1,10 @@
-import unitKerjaRaw from "../../data/unitkerja.json";
-import { JENIS_OUTPUT } from "../../lib/config";
-import { STATUS_PELAKSANAAN } from "../../types/monev";
-import type { PerisetRingkas } from "../../lib/supabaseLogbookData";
-import type { AktivitasPayload, PerisetImport, OpsiExcel } from "../../lib/excelPeriset";
-import { PROGRAM_SKEMA_PER_UNIT } from "../../lib/excelPeriset";
-import { supabase } from "../../lib/supabase";
+import unitKerjaRaw from "@data/unitkerja.json";
+import { JENIS_OUTPUT } from "@lib/config";
+import { STATUS_PELAKSANAAN } from "@/types/monev";
+import type { PerisetRingkas } from "@lib/supabaseLogbookData";
+import type { AktivitasPayload, PerisetImport, OpsiExcel } from "@lib/excelPeriset";
+import { PROGRAM_SKEMA_PER_UNIT } from "@lib/excelPeriset";
+import { supabase } from "@lib/supabase";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 export const OPSI_JENIS = JENIS_OUTPUT as readonly string[];
 export const OPSI_STATUS = STATUS_PELAKSANAAN as readonly string[];

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import LoginBackground from "../components/login/loginBackground";
-import LoginCard from "../components/login/loginCard";
-import LoginForm, { type LoginValues } from "../components/login/loginForm";
-import { supabase } from "../lib/supabase";
-import { useSession } from "../lib/useSession";
+import LoginBackground from "@components/login/loginBackground";
+import LoginCard from "@components/login/loginCard";
+import LoginForm, { type LoginValues } from "@components/login/loginForm";
+import { supabase } from "@lib/supabase";
+import { useSession } from "@lib/useSession";
 
 function translateError(message: string, status?: number): string {
   const m = message.toLowerCase();

@@ -1,5 +1,5 @@
 import Dropdown from "./Dropdown.tsx";
-import { bulanOpsi } from "../../config/Datacontoh.ts";
+import { bulanOpsi } from "@config/Datacontoh.ts";
 
 const TRIWULAN = ["Triwulan 1", "Triwulan 2", "Triwulan 3", "Triwulan 4"];
 const SEMESTER = ["Semester 1", "Semester 2"];

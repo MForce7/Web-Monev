@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import ActivityHeader from '../components/logbook/ActivityHeader'
-import { fetchAllResearcherProfiles, type AdminProfileSummary } from '../lib/supabaseAdminData'
-import { fetchProfileWithActivities, updateActivityHeaderInDb } from '../lib/supabaseLogbookData'
-import type { ActivityEntry } from '../types/monev'
-import type { MonthData } from '../components/logbook/logbookTable/MonthlyLogTable'
-import { useYear } from '../lib/YearContext'
+import ActivityHeader from '@components/logbook/ActivityHeader'
+import { fetchAllResearcherProfiles, type AdminProfileSummary } from '@lib/supabaseAdminData'
+import { fetchProfileWithActivities, updateActivityHeaderInDb } from '@lib/supabaseLogbookData'
+import type { ActivityEntry } from '@/types/monev'
+import type { MonthData } from '@components/logbook/logbookTable/MonthlyLogTable'
+import { useYear } from '@lib/YearContext'
 
 export default function AdminLogbookPage() {
   const { year } = useYear()

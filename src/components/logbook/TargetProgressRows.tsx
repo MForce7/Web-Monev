@@ -1,7 +1,7 @@
-import { STATUS_PELAKSANAAN, clampPercent, type HeaderData, type TargetOutput } from '../../types/monev'
-import { JENIS_OUTPUT } from '../../lib/config'
+import { STATUS_PELAKSANAAN, clampPercent, type HeaderData, type TargetOutput } from '@/types/monev'
+import { JENIS_OUTPUT } from '@lib/config'
 import { HEADER_INPUT, PercentInput, Row, WRAP } from './shared'
-import { availableJenis, nextFreeJenis } from '../../lib/outputOptions'
+import { availableJenis, nextFreeJenis } from '@lib/outputOptions'
 
 interface Props {
   data: HeaderData

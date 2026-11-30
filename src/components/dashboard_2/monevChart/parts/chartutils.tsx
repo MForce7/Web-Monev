@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { Kategori } from "../../../../types/orpaCharts.ts";
+import type { Kategori } from "@/types/orpaCharts.ts";
 
 export const FALLBACK_COLOR = "#999999";
 

@@ -8,14 +8,14 @@ import {
   type DragEvent,
 } from "react";
 
-import InstansiBar from "../components/rekapitulasi/InstansiBar.tsx";
-import Badge, { WARNA_BADGE } from "../components/importjson/Badge";
-import Langkah from "../components/importjson/Langkah";
-import TombolGradasi from "../components/importjson/TombolGradasi";
-import { GRAD } from "../components/importjson/konstanta";
+import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
+import Badge, { WARNA_BADGE } from "@components/importjson/Badge";
+import Langkah from "@components/importjson/Langkah";
+import TombolGradasi from "@components/importjson/TombolGradasi";
+import { GRAD } from "@components/importjson/konstanta";
 
-import DaftarMasalah, { useSelesai } from "../components/importjson/Daftarmasalah";
-import MonthlyLogTable from "../components/logbook/logbookTable/MonthlyLogTable";
+import DaftarMasalah, { useSelesai } from "@components/importjson/Daftarmasalah";
+import MonthlyLogTable from "@components/logbook/logbookTable/MonthlyLogTable";
 
 import {
   buatPrompt,
@@ -25,11 +25,11 @@ import {
   parseBerkas,
   type EntriLogbook,
   type HasilEntri,
-} from "../lib/validasiLogbook";
-import { BULAN } from "../lib/LogbookData";
+} from "@lib/validasiLogbook";
+import { BULAN } from "@lib/LogbookData";
 import {
   simpanImportLogbookDiDb,
-} from "../lib/supabaseLogbookData";
+} from "@lib/supabaseLogbookData";
 
 /* ───────── Konstanta & helper ───────── */
 

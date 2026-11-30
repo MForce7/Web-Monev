@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
-import type { LeaderboardData } from '../components/dashboard_2/leaderboard'
-import type { DashboardData } from '../types/dashboard'
+import type { LeaderboardData } from '@components/dashboard_2/leaderboard'
+import type { DashboardData } from '@/types/dashboard'
 
 export async function fetchLeaderboardData(): Promise<LeaderboardData> {
   const { data, error } = await supabase.rpc('get_completion_leaderboard')

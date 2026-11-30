@@ -5,8 +5,8 @@ import MetricCard from "./monevChart/metricCardList";
 import TriwulanNav from "./monevChart/triwulanNav";
 import OrpaChartsSection from "./monevChart/orpachartssection";
 import PrChart from "./monevChart/prChart";
-import { buildDashboardView } from "../../lib/dashboardView";
-import type { DashboardData, Triwulan } from "../../types/dashboard";
+import { buildDashboardView } from "@lib/dashboardView";
+import type { DashboardData, Triwulan } from "@/types/dashboard";
 
 export interface DashboardProps {
   statData: DashboardData;

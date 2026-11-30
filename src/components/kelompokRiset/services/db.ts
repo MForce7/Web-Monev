@@ -1,6 +1,6 @@
-import { supabase } from "../../../lib/supabase"; // sesuaikan path client Supabase kamu
+import { supabase } from "@lib/supabase"; // sesuaikan path client Supabase kamu
 
-import type { PusatRiset } from "../types";
+import type { PusatRiset } from "@components/kelompokRiset/types";
 
 const TABEL = "kelompok_riset_data";
 const ID_BARIS = 1;
