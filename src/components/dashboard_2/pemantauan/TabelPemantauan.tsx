@@ -28,40 +28,42 @@ import { TombolPanah } from "./TombolPanah";
 
 // bulan tetap ada di tipe props supaya cocok dengan komponen lain, tapi tidak dipakai di sini
 type Props = {
-  bulan?: string | null;
+  tahun: number;
   pusatRiset: string | null;
   /** Kalau diisi, dropdown pusat riset tampil di samping tombol Cetak */
   onChangePusatRiset?: (v: string | null) => void;
 };
 
-export default function TabelPemantauan({ pusatRiset, onChangePusatRiset }: Props) {
+export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset }: Props) {
   /* ---------- Data ----------
      Diambil langsung dari Supabase (tabel activities + monthly_reports), lalu status
      tiap bulan dihitung lewat periksaIsi() berdasarkan isian asli logbook-nya. */
-  const [semua, setSemua] = useState<BarisPantau[]>([]);
-  const [memuat, setMemuat] = useState(true);
-  const [galat, setGalat] = useState<string | null>(null);
+  const [hasilPemuatan, setHasilPemuatan] = useState<{ tahun: number; data: BarisPantau[] } | null>(null);
+  const [errorPemuatan, setErrorPemuatan] = useState<{ tahun: number; pesan: string } | null>(null);
+  const semua = useMemo(
+    () => hasilPemuatan?.tahun === tahun ? hasilPemuatan.data : [],
+    [hasilPemuatan, tahun],
+  );
+  const memuat = hasilPemuatan?.tahun !== tahun && errorPemuatan?.tahun !== tahun;
+  const galat = errorPemuatan?.tahun === tahun ? errorPemuatan.pesan : null;
 
   useEffect(() => {
     let batal = false;
-    setMemuat(true);
-    setGalat(null);
 
-    fetchPemantauanData()
+    fetchPemantauanData(tahun)
       .then((hasil) => {
-        if (!batal) setSemua(hasil);
+        if (batal) return;
+        setHasilPemuatan({ tahun, data: hasil });
+        setErrorPemuatan(null);
       })
       .catch((err: Error) => {
-        if (!batal) setGalat(err.message);
-      })
-      .finally(() => {
-        if (!batal) setMemuat(false);
+        if (!batal) setErrorPemuatan({ tahun, pesan: err.message });
       });
 
     return () => {
       batal = true;
     };
-  }, []);
+  }, [tahun]);
 
   // Daftar unit kerja / pusat riset dibentuk dari data asli (bukan daftar statis),
   // supaya pilihan filter selalu cocok dengan nilai yang benar-benar ada di database.

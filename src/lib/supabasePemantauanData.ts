@@ -113,8 +113,10 @@ import type { BarisPantau } from '@components/dashboard_2/pemantauan/types'
  * - Boleh dipanggil siapa saja yang sedang login (tidak dibatasi role admin), karena
  *   tabel pemantauan ini memang untuk dilihat semua user.
  */
-export async function fetchPemantauanData(): Promise<BarisPantau[]> {
-  const { data, error } = await supabase.functions.invoke('pemantauan-status')
+export async function fetchPemantauanData(year: number): Promise<BarisPantau[]> {
+  const { data, error } = await supabase.functions.invoke('pemantauan-status', {
+    body: { year },
+  })
 
   if (error) {
     let pesan = error.message || 'Gagal memuat data pemantauan.'
