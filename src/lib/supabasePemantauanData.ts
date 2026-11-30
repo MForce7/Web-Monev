@@ -134,6 +134,9 @@ export async function fetchPemantauanData(year: number): Promise<BarisPantau[]> 
   }
 
   if (data?.error) throw new Error(data.error)
+  if (data?.year !== year) {
+    throw new Error(`Edge Function pemantauan-status belum menerapkan filter tahun ${year}. Deploy ulang fungsi tersebut.`);
+  }
 
   return (data?.data ?? []) as BarisPantau[]
 }

@@ -1,14 +1,47 @@
+import type { PointerEvent } from "react";
 import { th, td } from "./styles";
 import { WARNA_STATUS } from "./tampilanStatus";
 import { daftar } from "./types";
 import type { StatusPantau } from "./types";
 
-export function FragmentHead() {
+export function FragmentHead({
+  onResize,
+  startColumn,
+}: {
+  onResize: (column: number, event: PointerEvent<HTMLButtonElement>) => void;
+  startColumn: number;
+}) {
   return (
     <>
-      <th className={`${th} min-w-[120px] bg-white/10 border-b`}>Status</th>
-      <th className={`${th} min-w-[140px] bg-white/10 border-b`}>Belum Sesuai</th>
+      <th className={`${th} relative bg-white/10 border-b`}>
+        Status
+        <ResizeHandle column={startColumn} label="Status" onResize={onResize} />
+      </th>
+      <th className={`${th} relative bg-white/10 border-b`}>
+        Belum Sesuai
+        <ResizeHandle column={startColumn + 1} label="Belum Sesuai" onResize={onResize} />
+      </th>
     </>
+  );
+}
+
+export function ResizeHandle({
+  column,
+  label,
+  onResize,
+}: {
+  column: number;
+  label: string;
+  onResize: (column: number, event: PointerEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Ubah lebar kolom ${label}`}
+      title={`Seret untuk mengubah lebar kolom ${label}`}
+      onPointerDown={(event) => onResize(column, event)}
+      className="absolute inset-y-0 right-0 z-30 w-2 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-white/35 active:bg-white/55"
+    />
   );
 }
 
@@ -28,7 +61,7 @@ export function FragmentSel({
         {ada &&
           (status ? (
             <span
-              className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${WARNA_STATUS[status]}`}
+              className={`inline-block whitespace-normal break-words rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${WARNA_STATUS[status]}`}
             >
               {status}
             </span>

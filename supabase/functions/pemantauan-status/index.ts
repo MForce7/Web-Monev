@@ -162,7 +162,7 @@ Deno.serve(async (req) => {
     if (error) throw new Error(error.message);
 
     const rows = (data ?? []) as unknown as ActivityRow[];
-    return response({ success: true, data: rows.map(toBarisPantau) });
+    return response({ success: true, year, data: rows.map(toBarisPantau) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Terjadi kesalahan pada server.";
     console.error("pemantauan-status error:", error);

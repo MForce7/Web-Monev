@@ -58,9 +58,10 @@ export default function DashboardV2() {
     };
   }, [dashboardYear]);
 
-  const dashboardData = dashboardResult?.year === dashboardYear ? dashboardResult.dashboard : null;
-  const leaderboardData = dashboardResult?.year === dashboardYear ? dashboardResult.leaderboard : null;
+  const dashboardData = dashboardResult?.dashboard ?? null;
+  const leaderboardData = dashboardResult?.leaderboard ?? null;
   const currentLoadError = loadError?.year === dashboardYear ? loadError.message : null;
+  const isLoadingDashboard = dashboardResult?.year !== dashboardYear && !currentLoadError;
 
   const byDate = useMemo(() => {
     const map: Record<string, Agenda[]> = {};
@@ -121,11 +122,34 @@ export default function DashboardV2() {
       </div>
       )}
       {currentLoadError && (
-        <p className="px-6 py-4 text-sm text-red-600">Gagal memuat data statistik tahun {dashboardYear}: {currentLoadError}</p>
+        <p role="alert" className="px-6 py-4 text-sm text-red-600">
+          Gagal memuat data statistik tahun {dashboardYear}: {currentLoadError}
+          {dashboardResult && dashboardResult.year !== dashboardYear &&
+            ` Data tahun ${dashboardResult.year} terakhir berhasil dimuat masih ditampilkan.`}
+        </p>
       )}
 
-      {dashboardData && <TriwulanStat statData={dashboardData} />}
-      {leaderboardData && <Leaderboard data={leaderboardData} />}
+      <div className="relative min-h-56 w-full" aria-busy={isLoadingDashboard}>
+        {dashboardData && leaderboardData && (
+          <div className={`transition-all duration-300 ${isLoadingDashboard ? "scale-[0.995] opacity-45 blur-[1px]" : "scale-100 opacity-100 blur-0"}`}>
+            <TriwulanStat statData={dashboardData} />
+            <Leaderboard data={leaderboardData} />
+          </div>
+        )}
+        <div
+          role="status"
+          aria-live="polite"
+          aria-hidden={!isLoadingDashboard}
+          className={`absolute inset-0 z-10 flex items-center justify-center bg-white/35 backdrop-blur-[1px] transition-opacity duration-300 ${
+            isLoadingDashboard ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        >
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#1b3560] shadow-md">
+            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+            Memuat data tahun {dashboardYear}…
+          </span>
+        </div>
+      </div>
 
       {/* Tabel Pemantauan (dipindah dari halaman Rekapitulasi) */}
       <div className="w-full bg-[#F6F6F6] px-4 py-8 font-sans text-[#353535] sm:px-8 sm:py-10">

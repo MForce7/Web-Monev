@@ -383,6 +383,37 @@ export default function ImportJson() {
       p ? p.map((x, i) => (i === idx ? { ...x, entri: { ...x.entri, bulanan } } : x)) : p
     );
 
+  const unduhHasilEditan = () => {
+    if (!hasil?.length) return;
+
+    const tahun = new Set(hasil.map((item) => item.entri.header.tahunPelaksanaan));
+    const data = {
+      versi: 1,
+      ...(tahun.size === 1 ? { tahun: hasil[0].entri.header.tahunPelaksanaan } : {}),
+      logbook: hasil.map(({ entri }) => ({
+        header: entri.header,
+        bulanan: entri.bulanan,
+        catatanImport: entri.catatanImport ?? [],
+      })),
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const tautan = document.createElement("a");
+    const sekarang = new Date();
+    const tanggal = [
+      sekarang.getFullYear(),
+      String(sekarang.getMonth() + 1).padStart(2, "0"),
+      String(sekarang.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    tautan.href = url;
+    tautan.download = `hasil-editan-logbook-${tanggal}.json`;
+    tautan.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const simpan = async () => {
     if (!layak.length) {
       setError("Tidak ada logbook yang layak disimpan.");
@@ -926,24 +957,35 @@ export default function ImportJson() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
                 <button
                   type="button"
-                  onClick={reset}
-                  disabled={menyimpanDb}
-                  className="flex-1 rounded-full px-[18px] py-2.5 text-[13px] font-bold hover:bg-[#f5f8fd] sm:flex-none"
+                  onClick={unduhHasilEditan}
+                  disabled={!hasil?.length || memuat}
+                  className="flex w-full items-center justify-center gap-2 rounded-full border border-[#9db8e0] bg-white px-4 py-2.5 text-[13px] font-bold text-[#1b3560] transition hover:bg-[#f5f8fd] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                 >
-                  Batal
+                  <Ikon d={IKON.unduh} />
+                  Unduh JSON hasil editan
                 </button>
-                <TombolGradasi
-                  besar
-                  onClick={simpan}
-                  disabled={!hasil || layak.length === 0 || tersimpan !== null || menyimpanDb}
-                  className="flex-[2] sm:flex-none"
-                >
-                  <Ikon d={IKON.centang} lebar={2.6} />
-                  {menyimpanDb ? "Menyimpan…" : "Simpan ke Supabase"}
-                </TombolGradasi>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={reset}
+                    disabled={menyimpanDb}
+                    className="flex-1 rounded-full px-[18px] py-2.5 text-[13px] font-bold hover:bg-[#f5f8fd] sm:flex-none"
+                  >
+                    Batal
+                  </button>
+                  <TombolGradasi
+                    besar
+                    onClick={simpan}
+                    disabled={!hasil || layak.length === 0 || tersimpan !== null || menyimpanDb}
+                    className="flex-[2] sm:flex-none"
+                  >
+                    <Ikon d={IKON.centang} lebar={2.6} />
+                    {menyimpanDb ? "Menyimpan…" : "Simpan ke Supabase"}
+                  </TombolGradasi>
+                </div>
               </div>
             </div>
           </section>

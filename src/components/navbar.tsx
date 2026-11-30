@@ -132,25 +132,42 @@ function YearSwitcher({
       <div
         role="group"
         aria-label="Pilih tahun"
-        className={`inline-flex rounded-full p-0.5 ring-1 ${shell}`}
+        className={`rounded-full p-0.5 ring-1 ${shell}`}
       >
-        {years.map((y) => {
-          const active = y === year;
-          const activeClass = light ? "bg-red-700 text-white" : "bg-white text-red-900";
-          return (
-            <button
-              key={y}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setYear(y)}
-              className={`rounded-full px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
-                active ? activeClass : "hover:opacity-70"
-              }`}
-            >
-              {y}
-            </button>
-          );
-        })}
+        <div
+          className="relative grid"
+          style={{ gridTemplateColumns: `repeat(${years.length}, minmax(0, 1fr))` }}
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute inset-y-0 rounded-full transition-transform duration-300 ease-in-out ${
+              light ? "bg-red-700" : "bg-white"
+            }`}
+            style={{
+              left: 0,
+              width: `${100 / years.length}%`,
+              transform: `translateX(${years.indexOf(year) * 100}%)`,
+            }}
+          />
+          {years.map((y) => {
+            const active = y === year;
+            return (
+              <button
+                key={y}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setYear(y)}
+                className={`relative z-10 rounded-full px-3 py-1 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
+                  active
+                    ? light ? "text-white" : "text-red-900"
+                    : "hover:opacity-70"
+                }`}
+              >
+                {y}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {status && (
