@@ -1,11 +1,11 @@
 export const JENIS_OUTPUT = ['Purwarupa', 'Model', 'Publikasi', 'KI', 'Paten', 'Hak Cipta'] as const
 
 // Indikator output Purwarupa & Model
-const PRODUK = ['Desain', 'Perencanaan', 'Manufaktur', 'Pengujian/Selesai Uji']
+const PRODUK = ['Perencanaan', 'Desain', 'Manufaktur', 'Pengujian/Selesai Uji']
 // Indikator output Publikasi
-const PUBLIKASI = ['Draf', 'Perencanaan', 'Submitted', 'Under Review', 'Accepted', 'Published']
+const PUBLIKASI = ['Perencanaan', 'Draf', 'Submitted', 'Under Review', 'Accepted', 'Published']
 // Indikator output Kekayaan Intelektual (KI, Paten, Hak Cipta)
-const KI = ['Draf', 'Perencanaan', 'Submit Intipdaqu', 'Terdaftar DJKI', 'Granted/Diberi']
+const KI = ['Perencanaan', 'Draf', 'Submit Intipdaqu', 'Terdaftar DJKI', 'Granted/Diberi']
 
 const STATUS_BY_JENIS: Record<string, string[]> = {
   Purwarupa: PRODUK, Model: PRODUK, Publikasi: PUBLIKASI, KI, Paten: KI, 'Hak Cipta': KI,
