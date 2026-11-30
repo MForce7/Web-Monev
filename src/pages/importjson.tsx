@@ -239,7 +239,7 @@ function PanelDetail({
 
       {/* MonthlyLogTable sudah punya area geser + petunjuk sendiri */}
       <div className="min-w-0">
-        <MonthlyLogTable key={kunci} initialData={h.entri.bulanan} onSave={onUbahBulanan} />
+        <MonthlyLogTable key={kunci} initialData={h.entri.bulanan} onSave={onUbahBulanan} isAdmin />
       </div>
     </>
   );

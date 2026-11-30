@@ -1,6 +1,7 @@
 import { createContext, useContext, useRef, useState, type MouseEvent } from 'react'
 import type { Attachment } from '@/types/monev'
 import { CELL_INPUT, Dash, WRAP } from '@lib/shared'
+import crossIcon from '@assets/icons/cross.png'
 
 const MAX_MB = 5
 
@@ -124,9 +125,9 @@ export function AttachmentEditor({ items, onChange }: { items: Attachment[]; onC
                 onClick={() => onChange(items.filter((_, idx) => idx !== i))}
                 aria-label="Hapus data dukung"
                 title="Hapus data dukung"
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-white shadow-sm hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+                className="group inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
               >
-                <i aria-hidden="true" className="fa-solid fa-xmark text-sm leading-none" />
+                <img src={crossIcon} alt="" aria-hidden="true" className="h-4 w-4 object-contain transition duration-150 group-hover:brightness-75 group-active:brightness-50" />
               </button>
             </div>
           </div>
