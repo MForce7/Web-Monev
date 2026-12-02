@@ -48,6 +48,19 @@ export interface DriveUploadResult {
   bytes: number
 }
 
+export interface DriveStorageUsage {
+  ok: true
+  totalUsedBytes: number
+  appUsedBytes: number
+  otherUsedBytes: number
+  limitBytes: number
+  availableBytes: number
+}
+
+export async function fetchDriveStorageUsage() {
+  return call<DriveStorageUsage>({ action: 'usage' })
+}
+
 export async function uploadToDrive(file: File, reportId: string) {
   return call<DriveUploadResult>({
     action: 'upload',

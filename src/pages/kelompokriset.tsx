@@ -9,6 +9,7 @@ import {
   cetakPdf,
   parseFileKelompokRiset,
 } from "@components/kelompokRiset";
+import DataLoading from "@components/DataLoading";
 
 export default function KelompokRisetPage() {
   const [mencetak, setMencetak] = useState(false);
@@ -73,8 +74,8 @@ export default function KelompokRisetPage() {
 
   if (memuat) {
     return (
-      <div className="mt-20 min-h-screen w-full bg-[#f4f4f4] flex items-center justify-center">
-        <p className="text-sm text-slate-500">Memuat data kelompok riset...</p>
+      <div className="mt-20 min-h-screen w-full bg-[#f4f4f4]">
+        <DataLoading label="Memuat data kelompok riset..." />
       </div>
     );
   }

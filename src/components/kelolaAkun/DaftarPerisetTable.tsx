@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import type { PerisetRingkas } from "@lib/supabaseLogbookData";
 import { kecil, kelasInput, PER_HALAMAN, type TargetHapus } from "./shared";
+import DataLoading from "@components/DataLoading";
 
 type DaftarPerisetTableProps = {
   dbList: PerisetRingkas[];
@@ -109,7 +110,7 @@ export function DaftarPerisetTable({
       )}
 
       {dbMemuat ? (
-        <p className="px-5 py-6 text-sm text-slate-500">Memuat daftar periset…</p>
+        <DataLoading label="Memuat daftar periset..." variant="inline" rows={3} />
       ) : dbTampil.length === 0 ? (
         <p className="px-5 py-6 text-sm text-slate-500">
           {dbList.length === 0

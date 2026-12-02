@@ -5,6 +5,7 @@ import LoginCard from "@components/login/loginCard";
 import LoginForm, { type LoginValues } from "@components/login/loginForm";
 import { supabase } from "@lib/supabase";
 import { useSession } from "@lib/useSession";
+import DataLoading from "@components/DataLoading";
 
 function translateError(message: string, status?: number): string {
   const m = message.toLowerCase();
@@ -32,7 +33,7 @@ export default function LoginPage() {
     "/dashboard";
 
   // Semua hook sudah dipanggil di atas, baru boleh return lebih awal
-  if (loading) return null;
+  if (loading) return <DataLoading label="Memeriksa sesi akun..." />;
   if (session) return <Navigate to={from} replace />;
 
   const handleLogin = async ({ username, password }: LoginValues) => {

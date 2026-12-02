@@ -340,8 +340,8 @@ function normEntri(raw: unknown, i: number, tahunDefault: number): HasilEntri {
     return susunBulan(nama, aktivitas, lengkapiTarget(semua, targetOutputs))
   })
 
-  // Field lain di HeaderData (pendanaan, kontrak, dst.) tidak ada di JSON import,
-  // jadi objek ini di-assert ke HeaderData dan field tsb dipertahankan dari data lama saat digabung.
+  const adaField = (field: string) => Object.prototype.hasOwnProperty.call(h, field)
+
   const header = {
     namaKetua,
     unitKerja: str(h.unitKerja),
@@ -357,9 +357,17 @@ function normEntri(raw: unknown, i: number, tahunDefault: number): HasilEntri {
       return tahunDefault
     })(),
     targetOutputs,
-    progresTotal: persen(h.progresTotal, 'Progres total', m),
-    progresKeterangan: str(h.progresKeterangan),
-    statusPelaksanaan,
+    ...(adaField('progresTotal') ? { progresTotal: persen(h.progresTotal, 'Progres total', m) } : {}),
+    ...(adaField('progresKeterangan') ? { progresKeterangan: str(h.progresKeterangan) } : {}),
+    ...(adaField('statusPelaksanaan') ? { statusPelaksanaan } : {}),
+    ...(adaField('kategoriPendanaan') ? { kategoriPendanaan: str(h.kategoriPendanaan) } : {}),
+    ...(adaField('unitPengampuDifa') ? { unitPengampuDifa: str(h.unitPengampuDifa) } : {}),
+    ...(adaField('programSkemaPendanaan') ? { programSkemaPendanaan: str(h.programSkemaPendanaan) } : {}),
+    ...(adaField('judulKontrak') ? { judulKontrak: str(h.judulKontrak) } : {}),
+    ...(adaField('targetPenerimaan') ? { targetPenerimaan: Math.max(0, angka(h.targetPenerimaan) || 0) } : {}),
+    ...(adaField('targetPenggunaan') ? { targetPenggunaan: Math.max(0, angka(h.targetPenggunaan) || 0) } : {}),
+    ...(adaField('banyakTermin') ? { banyakTermin: Math.max(0, Math.round(angka(h.banyakTermin) || 0)) } : {}),
+    ...(adaField('statusKontrak') ? { statusKontrak: str(h.statusKontrak) } : {}),
   } as HeaderData
 
   const catatanImport = arr(r.catatanImport).map(str).filter(Boolean)
@@ -412,18 +420,25 @@ export function gabungEntri(lama: EntriLogbook, baru: EntriLogbook): EntriLogboo
 }
 
 /** Terima { logbook: [...] }, array langsung, atau satu objek { header, bulanan } */
-export function parseBerkas(teks: string): { hasil: HasilEntri[] } | { galat: string } {
+export function parseBerkas(
+  teks: string,
+  tahunFallback = new Date().getFullYear(),
+): { hasil: HasilEntri[] } | { galat: string } {
   let data: unknown
   try { data = JSON.parse(teks) } catch (e) { return { galat: `File bukan JSON yang valid: ${(e as Error).message}` } }
 
   const root = rec(data)
   const daftar = Array.isArray(data) ? data : Array.isArray(root.logbook) ? (root.logbook as unknown[]) : root.header ? [data] : null
   if (!daftar || !daftar.length) return { galat: 'Isi file tidak dikenali. Butuh { "logbook": [ { "header", "bulanan" } ] }.' }
-  const tahunInput = angka(root.tahun ?? root.tahunPelaksanaan ?? new Date().getFullYear())
+  const tahunInput = angka(root.tahun ?? root.tahunPelaksanaan)
+  const tahunFallbackValid =
+    Number.isInteger(tahunFallback) && tahunFallback >= 2000 && tahunFallback <= 2100
+      ? tahunFallback
+      : new Date().getFullYear()
   const tahunDefault =
     Number.isInteger(tahunInput) && tahunInput >= 2000 && tahunInput <= 2100
       ? tahunInput
-      : new Date().getFullYear()
+      : tahunFallbackValid
   return { hasil: daftar.map((entri, i) => normEntri(entri, i, tahunDefault)) }
 }
 

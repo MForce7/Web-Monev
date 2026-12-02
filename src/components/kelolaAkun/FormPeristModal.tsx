@@ -7,6 +7,7 @@ import {
   type FormEvent,
 } from "react";
 
+import ModalPortal from "@components/ModalPortal";
 import TombolGradasi from "@components/importjson/TombolGradasi";
 
 import type {
@@ -639,12 +640,13 @@ export function FormPeristModal({
   /* ───────── Tampilan ───────── */
 
   return (
-    <div className="fixed inset-0 z-90 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4">
+    <ModalPortal>
+    <div className="fixed inset-0 z-90 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="judul-form"
-        className="flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-t-2xl bg-[#f2f5fa] shadow-2xl sm:rounded-2xl"
+        className="flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-[#f2f5fa] shadow-2xl"
       >
         {/* Header */}
 
@@ -906,5 +908,6 @@ export function FormPeristModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

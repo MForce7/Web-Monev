@@ -5,6 +5,7 @@ import { fetchProfileWithActivities, updateActivityHeaderInDb } from '@lib/supab
 import type { ActivityEntry } from '@/types/monev'
 import type { MonthData } from '@components/logbook/logbookTable/MonthlyLogTable'
 import { useYear } from '@lib/YearContext'
+import DataLoading from '@components/DataLoading'
 
 export default function AdminLogbookPage() {
   const { year } = useYear()
@@ -81,7 +82,14 @@ export default function AdminLogbookPage() {
 
   return (
     <div className="mx-auto mt-16 w-full max-w-6xl min-w-0 space-y-5 overflow-x-hidden p-3 sm:mt-20 sm:space-y-6 sm:p-5 lg:p-6">
-      <h1 className="text-lg font-bold text-slate-800 sm:text-xl">Logbook Seluruh User</h1>
+      <div>
+        <h1 className="text-lg font-bold tracking-tight text-brand-navy sm:text-xl">
+          Logbook Seluruh User
+        </h1>
+        <p className="mt-1 text-sm text-brand-muted">
+          Pilih periset untuk melihat logbook aktivitasnya.
+        </p>
+      </div>
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <input
@@ -89,12 +97,12 @@ export default function AdminLogbookPage() {
           placeholder="Cari nama peneliti..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 sm:flex-1 sm:py-2"
+          className="w-full min-w-0 rounded-lg border border-brand-border bg-white px-3 py-2.5 text-sm text-brand-navy placeholder:text-brand-muted/70 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/15 sm:flex-1 sm:py-2"
         />
         <select
           value={unitKerjaFilter}
           onChange={(e) => setUnitKerjaFilter(e.target.value)}
-          className="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 sm:w-56 sm:py-2 lg:w-64"
+          className="w-full min-w-0 rounded-lg border border-brand-border bg-white px-3 py-2.5 text-sm text-brand-navy focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/15 sm:w-56 sm:py-2 lg:w-64"
         >
           <option value="">Semua Unit Kerja</option>
           {unitKerjaOptions.map((u) => (
@@ -103,7 +111,9 @@ export default function AdminLogbookPage() {
         </select>
       </div>
 
-      {profilesLoading && <p className="text-sm text-slate-500">Memuat daftar user...</p>}
+      {profilesLoading && (
+        <DataLoading label="Memuat daftar user..." variant="inline" rows={3} />
+      )}
       {profilesError && (
         <p className="break-words text-sm text-red-600">Gagal memuat daftar user: {profilesError}</p>
       )}
@@ -111,36 +121,38 @@ export default function AdminLogbookPage() {
       {!profilesLoading && !profilesError && (
         <>
           {/* Tampilan kartu untuk HP */}
-          <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1 md:hidden">
+          <div className="max-h-[60vh] space-y-2 overflow-y-auto rounded-2xl border border-brand-border bg-brand-canvas p-2 md:hidden">
             {filteredProfiles.length === 0 && (
-              <div className="rounded-xl border border-slate-200 bg-white px-4 py-4 text-center text-sm text-slate-400">
+              <div className="rounded-xl border border-brand-border bg-white px-4 py-6 text-center text-sm text-brand-muted">
                 Tidak ada user yang cocok.
               </div>
             )}
             {filteredProfiles.map((p) => (
               <div
                 key={p.id}
-                className={`rounded-xl border p-3 ${
-                  selectedUserId === p.id ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white'
+                className={`rounded-xl border border-l-4 p-3 transition-colors ${
+                  selectedUserId === p.id
+                    ? 'border-brand-red/30 border-l-brand-red bg-brand-red-soft shadow-sm'
+                    : 'border-brand-border border-l-transparent bg-white hover:border-brand-navy/20'
                 }`}
               >
-                <p className="break-words text-sm font-semibold text-slate-800">
+                <p className="break-words text-sm font-semibold text-brand-navy">
                   {p.fullName || '(Belum diisi)'}
                 </p>
-                <dl className="mt-1.5 space-y-0.5 text-xs text-slate-600">
+                <dl className="mt-2 space-y-1 text-xs text-brand-muted">
                   <div className="flex gap-2">
-                    <dt className="w-24 shrink-0 text-slate-400">Unit Kerja</dt>
-                    <dd className="min-w-0 break-words">{p.unitKerja || '-'}</dd>
+                    <dt className="w-24 shrink-0 text-brand-muted/75">Unit Kerja</dt>
+                    <dd className="min-w-0 break-words text-brand-navy">{p.unitKerja || '-'}</dd>
                   </div>
                   <div className="flex gap-2">
-                    <dt className="w-24 shrink-0 text-slate-400">Satuan Kerja</dt>
-                    <dd className="min-w-0 break-words">{p.satuanKerja || '-'}</dd>
+                    <dt className="w-24 shrink-0 text-brand-muted/75">Satuan Kerja</dt>
+                    <dd className="min-w-0 break-words text-brand-navy">{p.satuanKerja || '-'}</dd>
                   </div>
                 </dl>
                 <button
                   type="button"
                   onClick={() => setSelectedUserId(p.id)}
-                  className="mt-3 w-full rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-800"
+                  className="mt-3 w-full rounded-lg bg-brand-navy px-3 py-2 text-xs font-semibold text-white transition hover:bg-brand-navy-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red focus-visible:ring-offset-2"
                 >
                   Lihat Logbook
                 </button>
@@ -149,20 +161,20 @@ export default function AdminLogbookPage() {
           </div>
 
           {/* Tampilan tabel untuk tablet dan desktop */}
-          <div className="hidden max-h-[60vh] overflow-auto rounded-xl border border-slate-200 md:block">
-            <table className="w-full min-w-[560px] text-sm">
-              <thead className="sticky top-0 bg-slate-50 text-slate-600">
+          <div className="hidden max-h-[60vh] overflow-auto rounded-2xl border border-brand-border bg-white shadow-sm md:block">
+            <table className="w-full min-w-[560px] border-collapse text-sm">
+              <thead className="sticky top-0 z-10 bg-brand-navy text-white">
                 <tr>
-                  <th className="px-4 py-2 text-left font-semibold">Nama</th>
-                  <th className="px-4 py-2 text-left font-semibold">Unit Kerja</th>
-                  <th className="px-4 py-2 text-left font-semibold">Satuan Kerja</th>
-                  <th className="px-4 py-2"></th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide">Nama</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide">Unit Kerja</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide">Satuan Kerja</th>
+                  <th className="px-4 py-3"></th>
                 </tr>
               </thead>
               <tbody>
                 {filteredProfiles.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-4 text-center text-slate-400">
+                    <td colSpan={4} className="px-4 py-8 text-center text-sm text-brand-muted">
                       Tidak ada user yang cocok.
                     </td>
                   </tr>
@@ -170,16 +182,20 @@ export default function AdminLogbookPage() {
                 {filteredProfiles.map((p) => (
                   <tr
                     key={p.id}
-                    className={`border-t border-slate-100 ${selectedUserId === p.id ? 'bg-blue-50' : ''}`}
+                    className={`border-t border-brand-border transition-colors hover:bg-brand-canvas ${
+                      selectedUserId === p.id ? 'bg-brand-red-soft' : 'bg-white'
+                    }`}
                   >
-                    <td className="px-4 py-2">{p.fullName || '(Belum diisi)'}</td>
-                    <td className="px-4 py-2">{p.unitKerja || '-'}</td>
-                    <td className="px-4 py-2">{p.satuanKerja || '-'}</td>
+                    <td className={`px-4 py-3 font-medium text-brand-navy ${selectedUserId === p.id ? 'border-l-2 border-brand-red' : ''}`}>
+                      {p.fullName || '(Belum diisi)'}
+                    </td>
+                    <td className="px-4 py-3 text-brand-muted">{p.unitKerja || '-'}</td>
+                    <td className="px-4 py-3 text-brand-muted">{p.satuanKerja || '-'}</td>
                     <td className="whitespace-nowrap px-4 py-2 text-right">
                       <button
                         type="button"
                         onClick={() => setSelectedUserId(p.id)}
-                        className="text-xs font-semibold text-blue-700 hover:underline"
+                        className="rounded-md border border-brand-border px-3 py-1.5 text-xs font-semibold text-brand-navy transition hover:border-brand-red/30 hover:bg-brand-red-soft hover:text-brand-red-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
                       >
                         Lihat Logbook
                       </button>
@@ -207,7 +223,9 @@ export default function AdminLogbookPage() {
             </button>
           </div>
 
-          {activitiesLoading && <p className="text-sm text-slate-500">Memuat logbook...</p>}
+          {activitiesLoading && (
+            <DataLoading label="Memuat logbook..." variant="inline" rows={3} />
+          )}
           {activitiesError && (
             <p className="break-words text-sm text-red-600">Gagal memuat logbook: {activitiesError}</p>
           )}

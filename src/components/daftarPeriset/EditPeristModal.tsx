@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Periset, PusatRiset } from "@/types/periset";
+import ModalPortal from "@components/ModalPortal";
 
 type EditTarget = { periset: Periset; pusatRiset: string; kelompokRiset: string };
 
@@ -49,10 +50,11 @@ export default function EditPeristModal({ target, data, onClose, onSave, onKick 
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4"
+        onClick={(e) => e.target === e.currentTarget && onClose()}
+      >
       <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
           <div>
@@ -173,6 +175,7 @@ export default function EditPeristModal({ target, data, onClose, onSave, onKick 
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </ModalPortal>
   );
 }
