@@ -11,6 +11,7 @@ import { fetchPemantauanData } from "@lib/supabasePemantauanData.ts";
 import type { BarisPantau } from "./types";
 import { BULAN } from "./types";
 import { cetakPdfPemantauan } from "@lib/pemantauan";
+import DataLoading from "@components/DataLoading";
 import {
   th,
   td,
@@ -237,9 +238,11 @@ export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset 
 
         {/* status memuat / gagal ambil data dari Supabase */}
         {memuat && (
-          <p className="border-b border-[#dbe6f7] bg-[#f5f8fd] px-3 py-2 text-center text-xs text-slate-500 sm:px-4">
-            Memuat data pemantauan...
-          </p>
+          <DataLoading
+            label="Memuat data pemantauan..."
+            variant="inline"
+            rows={2}
+          />
         )}
         {galat && (
           <p className="border-b border-[#dbe6f7] bg-red-50 px-3 py-2 text-center text-xs text-red-600 sm:px-4">

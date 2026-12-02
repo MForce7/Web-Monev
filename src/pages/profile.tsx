@@ -4,6 +4,7 @@ import type { ChangeEvent, FormEvent } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '@lib/supabase'
 import { useSession } from '@lib/useSession'
+import DataLoading from '@components/DataLoading'
 /* ========================================================================== */
 /*  Konstanta & tipe                                                          */
 /* ========================================================================== */
@@ -429,7 +430,7 @@ function ProfileContent({ user }: { user: User }) {
 
   /* ---- Tampilan ---- */
   if (loading) {
-    return <p className="mx-auto max-w-3xl px-4 py-8 text-sm sm:px-6">Memuat profil...</p>
+    return <DataLoading label="Memuat data profil..." />
   }
   if (!profile) {
     return (

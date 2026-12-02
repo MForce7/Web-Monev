@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ModalPortal from "@components/ModalPortal";
 
 type RenameKelompokModalProps = {
   namaLama: string | null;
@@ -18,10 +19,11 @@ export default function RenameKelompokModal({ namaLama, onClose, onSave }: Renam
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[105] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-[105] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4"
+        onClick={(e) => e.target === e.currentTarget && onClose()}
+      >
       <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200">
           <h2 className="text-lg font-bold text-[#1b3560]">Ubah Nama Kelompok Riset</h2>
@@ -48,6 +50,7 @@ export default function RenameKelompokModal({ namaLama, onClose, onSave }: Renam
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </ModalPortal>
   );
 }

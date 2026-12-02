@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
+import ModalPortal from "@components/ModalPortal";
 import Badge, { WARNA_BADGE } from "@components/importjson/Badge";
 import Langkah from "@components/importjson/Langkah";
 import TombolGradasi from "@components/importjson/TombolGradasi";
@@ -16,6 +17,7 @@ import { GRAD } from "@components/importjson/konstanta";
 
 import DaftarMasalah, { useSelesai } from "@components/importjson/Daftarmasalah";
 import MonthlyLogTable from "@components/logbook/logbookTable/MonthlyLogTable";
+import type { MonthData } from "@components/logbook/logbookTable/MonthlyLogTable";
 
 import {
   buatPrompt,
@@ -27,9 +29,25 @@ import {
   type HasilEntri,
 } from "@lib/validasiLogbook";
 import { BULAN } from "@lib/LogbookData";
+import { JENIS_OUTPUT, PROGRAM_SKEMA_PENDANAAN, UNIT_PENGAMPU_DIFA } from "@lib/config";
+import { nextFreeJenis } from "@lib/outputOptions";
 import {
+  fetchAllResearchers,
+  fetchProfileWithActivities,
   simpanImportLogbookDiDb,
+  updateActivityHeaderInDb,
+  updateMonthlyReport,
 } from "@lib/supabaseLogbookData";
+import {
+  emptyHeaderData,
+  KATEGORI_PENDANAAN,
+  STATUS_PELAKSANAAN,
+  type HeaderData,
+  type TargetOutput,
+  type ActivityEntry,
+} from "@/types/monev";
+import { InfoRows } from "@components/logbook/headerInfo";
+import TargetProgressRows from "@components/logbook/TargetProgressRows";
 
 /* ───────── Konstanta & helper ───────── */
 
@@ -118,6 +136,143 @@ function gabungHasil(lama: HasilEntri[], baru: HasilEntri[]) {
   return { daftar: [...peta.values()], diperbarui };
 }
 
+type ConflictChoice = "incoming" | "current";
+type ConflictField = { key: keyof HeaderData; label: string };
+type ImportConflict = {
+  id: string;
+  index: number;
+  incoming: HasilEntri;
+  current: ActivityEntry;
+};
+
+const CONFLICT_FIELDS: ConflictField[] = [
+  { key: "namaKetua", label: "Nama ketua" },
+  { key: "unitKerja", label: "Unit kerja" },
+  { key: "satuanKerja", label: "Satuan kerja" },
+  { key: "judulAktivitas", label: "Judul aktivitas" },
+  { key: "tahunPelaksanaan", label: "Tahun pelaksanaan" },
+  { key: "targetOutputs", label: "Target output" },
+  { key: "progresTotal", label: "Progres total" },
+  { key: "progresKeterangan", label: "Keterangan progres" },
+  { key: "statusPelaksanaan", label: "Status aktivitas" },
+  { key: "kategoriPendanaan", label: "Kategori pendanaan" },
+  { key: "unitPengampuDifa", label: "Unit Pengampu DIFA" },
+  { key: "programSkemaPendanaan", label: "Program / skema pendanaan" },
+  { key: "judulKontrak", label: "Judul kontrak" },
+  { key: "targetPenerimaan", label: "Target penerimaan" },
+  { key: "targetPenggunaan", label: "Target penggunaan" },
+  { key: "banyakTermin", label: "Banyak termin" },
+  { key: "statusKontrak", label: "Status kontrak" },
+];
+
+const hasHeaderField = (header: HeaderData, field: keyof HeaderData) =>
+  Object.prototype.hasOwnProperty.call(header, field);
+
+const sameValue = (left: unknown, right: unknown) =>
+  JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+
+function formatHeaderValue(field: keyof HeaderData, value: unknown): string {
+  if (field === "targetOutputs" && Array.isArray(value)) {
+    return value.map((target) => `${target.jumlah} × ${target.jenis || "Jenis belum dipilih"}`).join(", ") || "—";
+  }
+  if (field === "targetPenerimaan" || field === "targetPenggunaan") {
+    return `Rp ${Number(value ?? 0).toLocaleString("id-ID")}`;
+  }
+  if (field === "banyakTermin") return `${value ?? 0} termin`;
+  if (value == null || value === "") return "—";
+  return String(value);
+}
+
+function monthSignature(month: MonthData): string {
+  return JSON.stringify({
+    aktivitas: month.aktivitas,
+    output: [month.output, ...(month.outputTambahan ?? [])],
+  });
+}
+
+function monthSummary(month: MonthData | undefined): string {
+  if (!month || !bulanAdaIsi(month)) return "Belum ada data";
+  const parts = [
+    month.aktivitas.uraian && `Uraian: ${month.aktivitas.uraian}`,
+    month.aktivitas.kendala && `Kendala: ${month.aktivitas.kendala}`,
+    month.aktivitas.mitigasi && `Mitigasi: ${month.aktivitas.mitigasi}`,
+    ...[month.output, ...(month.outputTambahan ?? [])]
+      .filter((output) => output.jenis || output.judul || output.status || output.capaian > 0)
+      .map((output) => {
+        const detail = [output.jenis, output.judul, output.status, `${output.capaian}%`]
+          .filter(Boolean)
+          .join(" · ");
+        return `Output: ${detail}`;
+      }),
+  ].filter(Boolean);
+  return parts.join("\n") || "Data pendukung";
+}
+
+function headerDifferences(conflict: ImportConflict): ConflictField[] {
+  return CONFLICT_FIELDS.filter(({ key }) =>
+    hasHeaderField(conflict.incoming.entri.header, key) &&
+    !sameValue(conflict.incoming.entri.header[key], conflict.current.header[key])
+  );
+}
+
+function monthDifferences(conflict: ImportConflict) {
+  const currentByMonth = new Map(conflict.current.bulanan.map((month) => [month.bulan, month]));
+  return conflict.incoming.entri.bulanan.flatMap((incoming) => {
+    if (!bulanAdaIsi(incoming)) return [];
+    const current = currentByMonth.get(incoming.bulan);
+    if (current && monthSignature(incoming) === monthSignature(current)) return [];
+    return [{ bulan: incoming.bulan, incoming, current }];
+  });
+}
+
+async function cariKonflikImport(entries: HasilEntri[]): Promise<ImportConflict[]> {
+  const researchers = await fetchAllResearchers();
+  const profileCache = new Map<string, Promise<{ activities: ActivityEntry[] }>>();
+  const conflicts: ImportConflict[] = [];
+
+  for (const [index, incoming] of entries.entries()) {
+    const header = incoming.entri.header;
+    const normalize = (value: string) => value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
+    const profileMatches = researchers.filter((profile) =>
+      normalize(profile.nama) === normalize(header.namaKetua) &&
+      (!header.unitKerja || normalize(profile.unitKerja) === normalize(header.unitKerja))
+    );
+    if (profileMatches.length !== 1) continue;
+
+    const profile = profileMatches[0];
+    if (!profile.aktivitas.some((activity) => activity.judul === header.judulAktivitas)) continue;
+
+    let profileData = profileCache.get(profile.id);
+    if (!profileData) {
+      profileData = fetchProfileWithActivities(profile.id);
+      profileCache.set(profile.id, profileData);
+    }
+
+    const { activities } = await profileData;
+    const matches = activities.filter((activity) =>
+      activity.header.judulAktivitas === header.judulAktivitas &&
+      activity.header.tahunPelaksanaan === header.tahunPelaksanaan
+    );
+
+    if (matches.length > 1) {
+      throw new Error(
+        `Aktivitas "${header.judulAktivitas}" tahun ${header.tahunPelaksanaan} ditemukan lebih dari satu di database.`,
+      );
+    }
+    if (matches.length === 1) {
+      const current = matches[0];
+      conflicts.push({
+        id: `${index}:${current.id}`,
+        index,
+        incoming,
+        current,
+      });
+    }
+  }
+
+  return conflicts;
+}
+
 function unduhTemplateJson() {
   const template = {
     versi: 1,
@@ -171,46 +326,168 @@ function useLayarLebar(minPx = 768) {
   return lebar;
 }
 
-/* ───────── Detail aktivitas (judul dari header.judulAktivitas) ───────── */
+/* ───────── Detail aktivitas ───────── */
 
-function DetailAktivitasImport({ entri }: { entri: EntriLogbook }) {
+function siapkanHeaderEdit(header: HeaderData): HeaderData {
+  return {
+    ...emptyHeaderData(),
+    ...header,
+    kategoriPendanaan: header.kategoriPendanaan || "Rupiah Murni",
+    targetPenerimaan: header.targetPenerimaan ?? 0,
+    targetPenggunaan: header.targetPenggunaan ?? 0,
+    banyakTermin: header.banyakTermin ?? 0,
+  };
+}
+
+function DetailAktivitasImport({
+  entri,
+  onSave,
+}: {
+  entri: EntriLogbook;
+  onSave: (header: HeaderData) => void;
+}) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState(() => siapkanHeaderEdit(entri.header));
   const { header } = entri;
 
   const informasi = [
-    ["Kategori Pendanaan", "Rupiah Murni"],
-    ["Skema Mitra Program", "-"],
+    ["Kategori Pendanaan", KATEGORI_PENDANAAN.find((item) => item.value === header.kategoriPendanaan)?.label || header.kategoriPendanaan || "Rupiah Murni"],
+    ["Unit Pengampu DIFA", UNIT_PENGAMPU_DIFA.find((item) => item.value === header.unitPengampuDifa)?.label || header.unitPengampuDifa || "-"],
+    ["Program / Skema Pendanaan", PROGRAM_SKEMA_PENDANAAN.find((item) => item.value === header.programSkemaPendanaan)?.label || header.programSkemaPendanaan || "-"],
     ["Judul", header.judulAktivitas || "-"],
+    ["Tahun Pelaksanaan", String(header.tahunPelaksanaan || "-")],
     ["Target Output Utama", teksTarget(entri) || "-"],
     ["Progres Total Aktivitas", `${header.progresTotal ?? 0}%`],
     ["Status", header.statusPelaksanaan || "-"],
+    ...(header.kategoriPendanaan === "PNBP"
+      ? [
+          ["Judul Kontrak", header.judulKontrak || "-"],
+          ["Target Penerimaan", `Rp ${Number(header.targetPenerimaan || 0).toLocaleString("id-ID")}`],
+          ["Target Penggunaan", `Rp ${Number(header.targetPenggunaan || 0).toLocaleString("id-ID")}`],
+          ["Banyak Termin", `${header.banyakTermin || 0} termin`],
+          ["Status Kontrak", header.statusKontrak || "-"],
+        ]
+      : []),
   ];
+
+  const setField = <K extends keyof HeaderData>(field: K, value: HeaderData[K]) =>
+    setDraft((current) => ({ ...current, [field]: value }));
+
+  const setOutput = (index: number, patch: Partial<TargetOutput>) =>
+    setDraft((current) => ({
+      ...current,
+      targetOutputs: current.targetOutputs.map((output, i) =>
+        i === index ? { ...output, ...patch } : output
+      ),
+    }));
+
+  const addOutput = () =>
+    setDraft((current) => {
+      const jenis = nextFreeJenis(JENIS_OUTPUT, current.targetOutputs);
+      return jenis
+        ? { ...current, targetOutputs: [...current.targetOutputs, { jenis, jumlah: 1 }] }
+        : current;
+    });
+
+  const removeOutput = (index: number) =>
+    setDraft((current) => ({
+      ...current,
+      targetOutputs: current.targetOutputs.filter((_, i) => i !== index),
+    }));
+
+  const startEdit = () => {
+    setDraft(siapkanHeaderEdit(entri.header));
+    setIsEditing(true);
+  };
+
+  const cancelEdit = () => {
+    setDraft(siapkanHeaderEdit(entri.header));
+    setIsEditing(false);
+  };
+
+  const save = () => {
+    onSave(draft);
+    setIsEditing(false);
+  };
 
   return (
     <section className="mb-4 overflow-hidden rounded-xl border border-[#dbe6f7] bg-white shadow-sm">
-      <div className="bg-[#1f4e8c] px-4 py-3 text-white sm:px-6 sm:py-4">
-        <h2 className="text-base font-bold sm:text-lg">Detail Aktivitas &amp; Progres Kegiatan</h2>
-        <p className="mt-1 text-xs text-blue-100">
-          Informasi aktivitas dan capaian program mitra
-        </p>
-      </div>
-
-      <div className="border-b border-[#dbe6f7] bg-[#f5f8fd] px-4 py-3 sm:px-6">
-        <h3 className="text-sm font-bold text-[#1b3560]">Informasi</h3>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2">
-        {informasi.map(([label, nilai]) => (
-          <div
-            key={label}
-            className="grid grid-cols-1 gap-0.5 border-b border-[#e5edf8] px-4 py-3 sm:grid-cols-[minmax(130px,0.8fr)_minmax(0,1.5fr)] sm:gap-3 sm:px-6 sm:py-4 md:border-r"
+      <div className="flex flex-col gap-3 bg-[#1f4e8c] px-4 py-3 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
+        <div>
+          <h2 className="text-base font-bold sm:text-lg">
+            {isEditing ? "Edit Detail Aktivitas" : "Detail Aktivitas & Progres Kegiatan"}
+          </h2>
+          <p className="mt-1 text-xs text-blue-100">
+            Informasi aktivitas dan capaian program mitra
+          </p>
+        </div>
+        {!isEditing && (
+          <button
+            type="button"
+            onClick={startEdit}
+            className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-white/30 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:self-auto"
           >
-            <span className="text-xs font-medium text-slate-500 sm:text-sm">{label}</span>
-            <span className="whitespace-pre-wrap break-words text-sm font-semibold text-[#1b3560]">
-              {nilai}
-            </span>
-          </div>
-        ))}
+            <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+            Edit Detail
+          </button>
+        )}
       </div>
+
+      {isEditing ? (
+        <div className="space-y-4 p-3 sm:p-5">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[320px] table-fixed border-collapse text-xs sm:text-sm">
+              <tbody>
+                <InfoRows data={draft} isEditing onChange={setField} isAdmin />
+                <TargetProgressRows
+                  data={draft}
+                  isEditing
+                  onChange={setField}
+                  onOutputChange={setOutput}
+                  onOutputAdd={addOutput}
+                  onOutputRemove={removeOutput}
+                />
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-col-reverse justify-end gap-2 border-t border-[#dbe6f7] pt-4 sm:flex-row">
+            <button
+              type="button"
+              onClick={cancelEdit}
+              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={save}
+              className="rounded-lg bg-[#1f4e8c] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#183d70]"
+            >
+              Simpan Detail
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="border-b border-[#dbe6f7] bg-[#f5f8fd] px-4 py-3 sm:px-6">
+            <h3 className="text-sm font-bold text-[#1b3560]">Informasi</h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2">
+            {informasi.map(([label, nilai]) => (
+              <div
+                key={label}
+                className="grid grid-cols-1 gap-0.5 border-b border-[#e5edf8] px-4 py-3 sm:grid-cols-[minmax(130px,0.8fr)_minmax(0,1.5fr)] sm:gap-3 sm:px-6 sm:py-4 md:border-r"
+              >
+                <span className="text-xs font-medium text-slate-500 sm:text-sm">{label}</span>
+                <span className="whitespace-pre-wrap break-words text-sm font-semibold text-[#1b3560]">
+                  {nilai}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -221,17 +498,19 @@ function PanelDetail({
   kunci,
   selesai,
   onToggle,
+  onUbahHeader,
   onUbahBulanan,
 }: {
   h: HasilEntri;
   kunci: string;
   selesai: Set<string>;
   onToggle: ComponentProps<typeof DaftarMasalah>["onToggle"];
+  onUbahHeader: (header: HeaderData) => void;
   onUbahBulanan: (bulanan: EntriLogbook["bulanan"]) => void;
 }) {
   return (
     <>
-      <DetailAktivitasImport entri={h.entri} />
+      <DetailAktivitasImport entri={h.entri} onSave={onUbahHeader} />
 
       <div className="mb-3">
         <DaftarMasalah nama={h.nama} masalah={h.masalah} selesai={selesai} onToggle={onToggle} />
@@ -268,7 +547,10 @@ export default function ImportJson() {
   const [tersimpan, setTersimpan] = useState<number | null>(null);
   const [menyimpanDb, setMenyimpanDb] = useState(false);
   const [gabung, setGabung] = useState(true);
+  const [konflik, setKonflik] = useState<ImportConflict[] | null>(null);
+  const [pilihanKonflik, setPilihanKonflik] = useState<Record<string, ConflictChoice>>({});
   const [bulanPilih, setBulanPilih] = useState<string>(BULAN[new Date().getMonth()]);
+  const [tahunImport, setTahunImport] = useState(String(new Date().getFullYear()));
 
   const kosongkanInput = () => {
     if (inputRef.current) inputRef.current.value = "";
@@ -281,6 +563,8 @@ export default function ImportJson() {
     setError("");
     setInfo("");
     setTersimpan(null);
+    setKonflik(null);
+    setPilihanKonflik({});
     kosongkanInput();
   };
 
@@ -293,6 +577,12 @@ export default function ImportJson() {
     setInfo("");
     setTersimpan(null);
     setBuka(null);
+
+    const tahunFallback = Number(tahunImport);
+    if (!Number.isInteger(tahunFallback) || tahunFallback < 2000 || tahunFallback > 2100) {
+      setError("Tahun pelaksanaan harus berupa tahun antara 2000 dan 2100.");
+      return;
+    }
 
     const salah = fs.filter((f) => !/\.json$/i.test(f.name));
     if (salah.length) {
@@ -308,7 +598,7 @@ export default function ImportJson() {
       const gagal: string[] = [];
 
       for (const f of fs) {
-        const r = parseBerkas(await f.text());
+        const r = parseBerkas(await f.text(), tahunFallback);
         if ("galat" in r) {
           gagal.push(`${f.name}: ${r.galat}`);
           continue;
@@ -383,6 +673,28 @@ export default function ImportJson() {
       p ? p.map((x, i) => (i === idx ? { ...x, entri: { ...x.entri, bulanan } } : x)) : p
     );
 
+  const ubahHeader = (idx: number, header: HeaderData) =>
+    setHasil((p) =>
+      p
+        ? p.map((x, i) => {
+            if (i !== idx) return x;
+            const masalah = x.masalah.filter((item) => {
+              if (item.pesan === "Judul aktivitas kosong") {
+                return !header.judulAktivitas.trim();
+              }
+              if (item.pesan.startsWith("Status pelaksanaan")) {
+                return (
+                  Boolean(header.statusPelaksanaan) &&
+                  !STATUS_PELAKSANAAN.some((status) => status === header.statusPelaksanaan)
+                );
+              }
+              return true;
+            });
+            return { ...x, entri: { ...x.entri, header }, masalah };
+          })
+        : p
+    );
+
   const unduhHasilEditan = () => {
     if (!hasil?.length) return;
 
@@ -414,6 +726,52 @@ export default function ImportJson() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const simpanKeServer = async (entries: HasilEntri[]) => {
+    if (!entries.length) return { berhasil: [] as HasilEntri[], gagal: [] as string[] };
+    const hasilSimpan = await simpanImportLogbookDiDb(
+      entries.map((item) => item.entri),
+      gabung,
+    );
+    if (hasilSimpan.hasil.length !== entries.length) {
+      throw new Error("Jumlah hasil dari server tidak sesuai dengan jumlah data yang dikirim.");
+    }
+
+    return {
+      berhasil: entries.filter((_, index) => hasilSimpan.hasil[index].success),
+      gagal: hasilSimpan.hasil.flatMap((item) =>
+        item.success ? [] : [
+          `${item.nama} (${item.unitKerja || "tanpa unit"}): ${item.message}`,
+        ],
+      ),
+    };
+  };
+
+  const simpanEntri = async (entries: HasilEntri[]) => {
+    setMenyimpanDb(true);
+    setError("");
+    setInfo("");
+    try {
+      const hasilSimpan = await simpanKeServer(entries);
+      setHasil((current) =>
+        current?.filter((item) => !hasilSimpan.berhasil.includes(item)) ?? null,
+      );
+      if (hasilSimpan.berhasil.length > 0) {
+        setInfo(`${hasilSimpan.berhasil.length} logbook berhasil disimpan ke Supabase.`);
+      }
+      if (hasilSimpan.gagal.length > 0) {
+        setError(`${hasilSimpan.gagal.length} logbook gagal disimpan: ${hasilSimpan.gagal.join(" | ")}`);
+        setTersimpan(null);
+      } else {
+        setTersimpan(hasilSimpan.berhasil.length);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menyimpan logbook ke Supabase.");
+      setTersimpan(null);
+    } finally {
+      setMenyimpanDb(false);
+    }
+  };
+
   const simpan = async () => {
     if (!layak.length) {
       setError("Tidak ada logbook yang layak disimpan.");
@@ -424,48 +782,116 @@ export default function ImportJson() {
     setError("");
     setInfo("");
     try {
-      const hasilSimpan = await simpanImportLogbookDiDb(
-        layak.map((item) => item.entri),
-        gabung,
-      );
-      const gagal = hasilSimpan.hasil.filter((item) => !item.success);
-
-      if (hasilSimpan.berhasil > 0) {
-        setInfo(`${hasilSimpan.berhasil} logbook berhasil disimpan ke Supabase.`);
+      if (gabung) {
+        const ditemukan = await cariKonflikImport(layak);
+        if (ditemukan.length) {
+          setKonflik(ditemukan);
+          setPilihanKonflik({});
+          setInfo(
+            `${ditemukan.length} aktivitas sudah ada. Tinjau perubahan per field dan bulan sebelum menyimpan.`,
+          );
+          return;
+        }
       }
-
-      if (gagal.length > 0) {
-        const kunciUnitNama = (nama: string, unit: string) =>
-          `${nama.trim().toLocaleLowerCase()}|${unit.trim().toLocaleLowerCase()}`;
-        const kunciGagal = new Set(
-          gagal.map((item) => kunciUnitNama(item.nama, item.unitKerja)),
-        );
-        setHasil((current) =>
-          current?.filter((item) =>
-            kunciGagal.has(
-              kunciUnitNama(item.entri.header.namaKetua, item.entri.header.unitKerja),
-            ),
-          ) ?? null,
-        );
-        setError(
-          `${gagal.length} logbook gagal disimpan: ${gagal
-            .map((item) => `${item.nama} (${item.unitKerja || "tanpa unit"}): ${item.message}`)
-            .join(" | ")}`,
-        );
-        setTersimpan(null);
-      } else {
-        setTersimpan(hasilSimpan.berhasil);
-      }
+      setMenyimpanDb(false);
+      await simpanEntri(layak);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Gagal menyimpan logbook ke Supabase.",
-      );
+      setError(err instanceof Error ? err.message : "Gagal memeriksa aktivitas yang sudah ada.");
       setTersimpan(null);
     } finally {
       setMenyimpanDb(false);
     }
+  };
+
+  const simpanResolusiKonflik = async () => {
+    if (!konflik) return;
+    setMenyimpanDb(true);
+    setError("");
+    setInfo("");
+
+    const berhasil = new Set<HasilEntri>();
+    const gagal: string[] = [];
+    const konflikPerIndex = new Map(konflik.map((item) => [item.index, item]));
+
+    try {
+      for (const conflict of konflik) {
+        try {
+          const differences = headerDifferences(conflict);
+          const resolvedHeader: HeaderData = { ...conflict.current.header };
+          for (const { key } of differences) {
+            const choiceKey = `${conflict.id}:header:${key}`;
+            if ((pilihanKonflik[choiceKey] ?? "current") === "incoming") {
+              Object.assign(resolvedHeader, { [key]: conflict.incoming.entri.header[key] });
+            }
+          }
+
+          if (differences.some(({ key }) =>
+            !sameValue(resolvedHeader[key], conflict.current.header[key])
+          )) {
+            await updateActivityHeaderInDb(conflict.current.id, resolvedHeader);
+          }
+
+          for (const month of monthDifferences(conflict)) {
+            const choiceKey = `${conflict.id}:month:${month.bulan}`;
+            const choice = pilihanKonflik[choiceKey] ?? (month.current ? "current" : "incoming");
+            if (choice === "incoming") {
+              await updateMonthlyReport(conflict.current.id, month.incoming);
+            }
+          }
+          berhasil.add(conflict.incoming);
+        } catch (err) {
+          gagal.push(
+            `${conflict.incoming.nama} (${conflict.incoming.entri.header.judulAktivitas}): ${
+              err instanceof Error ? err.message : "Gagal menerapkan resolusi."
+            }`,
+          );
+        }
+      }
+
+      const existingIndexes = new Set(konflikPerIndex.keys());
+      const newEntries = layak.filter((_, index) => !existingIndexes.has(index));
+      const hasilBaru = await simpanKeServer(newEntries);
+      hasilBaru.berhasil.forEach((item) => berhasil.add(item));
+      gagal.push(...hasilBaru.gagal);
+
+      setHasil((current) =>
+        current?.filter((item) => !berhasil.has(item)) ?? null,
+      );
+      setKonflik(null);
+      setPilihanKonflik({});
+      if (berhasil.size > 0) {
+        setInfo(`${berhasil.size} logbook berhasil disimpan atau dipertahankan di Supabase.`);
+      }
+      if (gagal.length > 0) {
+        setError(`${gagal.length} logbook gagal diselesaikan: ${gagal.join(" | ")}`);
+        setTersimpan(null);
+      } else {
+        setTersimpan(berhasil.size);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menyimpan resolusi konflik.");
+      setTersimpan(null);
+    } finally {
+      setMenyimpanDb(false);
+    }
+  };
+
+  const pilihKonflik = (key: string, choice: ConflictChoice) =>
+    setPilihanKonflik((current) => ({ ...current, [key]: choice }));
+
+  const pilihSemuaKonflik = (choice: ConflictChoice) => {
+    if (!konflik) return;
+
+    const semuaPilihan: Record<string, ConflictChoice> = {};
+    for (const conflict of konflik) {
+      for (const { key } of headerDifferences(conflict)) {
+        semuaPilihan[`${conflict.id}:header:${key}`] = choice;
+      }
+      for (const month of monthDifferences(conflict)) {
+        semuaPilihan[`${conflict.id}:month:${month.bulan}`] = choice;
+      }
+    }
+    setPilihanKonflik(semuaPilihan);
   };
 
   const salinKeClipboardLokal = (text: string) => {
@@ -600,6 +1026,28 @@ export default function ImportJson() {
               />
             </div>
 
+            <div className="mx-3 mt-4 flex flex-col gap-2 rounded-xl border border-[#dbe6f7] bg-[#f5f8fd] p-3 sm:mx-6 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4">
+              <label htmlFor="tahun-import" className="min-w-0 text-sm font-bold text-[#1b3560]">
+                Tahun pelaksanaan aktivitas
+                <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                  Mengisi tahun yang belum dicantumkan; tahun yang sudah ada di JSON tetap dipakai.
+                </span>
+              </label>
+              <input
+                id="tahun-import"
+                type="number"
+                inputMode="numeric"
+                min={2000}
+                max={2100}
+                step={1}
+                required
+                value={tahunImport}
+                onChange={(e) => setTahunImport(e.target.value)}
+                disabled={memuat || menyimpanDb}
+                className="w-full rounded-lg border border-[#9db8e0] bg-white px-3 py-2 text-sm font-bold text-[#1b3560] focus:outline-none focus:ring-2 focus:ring-[#2a5aa8] disabled:bg-slate-100 sm:w-32"
+              />
+            </div>
+
             {/* Dropzone */}
             <div
               onDragOver={(e) => {
@@ -674,6 +1122,214 @@ export default function ImportJson() {
               >
                 {info}
               </p>
+            )}
+
+            {konflik && (
+              <ModalPortal>
+                <div
+                  className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-3 sm:p-6"
+                  role="presentation"
+                >
+                <section
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="judul-resolusi-konflik"
+                  className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+                >
+                  <header className="shrink-0 border-b border-[#dbe6f7] bg-[#f5f8fd] px-4 py-4 sm:px-6">
+                    <h2 id="judul-resolusi-konflik" className="text-lg font-extrabold text-[#1b3560]">
+                      Tinjau perubahan aktivitas
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Bandingkan data Incoming dengan Current. Pilihan Current mempertahankan data
+                      yang sudah ada; hanya bulan incoming yang berisi data ditampilkan.
+                    </p>
+                    <div className="mt-3 flex flex-col gap-2 border-t border-[#dbe6f7] pt-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-xs text-slate-500">
+                        Atur semua perbedaan sekaligus, lalu sesuaikan per field atau bulan bila perlu.
+                      </p>
+                      <div className="flex shrink-0 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => pilihSemuaKonflik("incoming")}
+                          disabled={menyimpanDb}
+                          className="rounded-full border border-[#2a5aa8] bg-[#eaf0fa] px-3 py-1.5 text-xs font-bold text-[#1f4e8c] transition hover:bg-[#dbe8fa] disabled:opacity-50"
+                        >
+                          Pilih semua Incoming
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => pilihSemuaKonflik("current")}
+                          disabled={menyimpanDb}
+                          className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+                        >
+                          Pilih semua Current
+                        </button>
+                      </div>
+                    </div>
+                  </header>
+
+                  <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-5">
+                    {error && (
+                      <p role="alert" className="rounded-lg bg-[#fee2e2] px-3 py-2 text-sm font-semibold text-[#991b1b]">
+                        {error}
+                      </p>
+                    )}
+                    {konflik.map((conflict) => {
+                      const fields = headerDifferences(conflict);
+                      const months = monthDifferences(conflict);
+                      return (
+                        <article key={conflict.id} className="overflow-hidden rounded-xl border border-[#dbe6f7]">
+                          <div className="border-b border-[#dbe6f7] bg-[#f8fafc] px-4 py-3">
+                            <h3 className="font-bold text-[#1b3560]">
+                              {conflict.incoming.entri.header.judulAktivitas}
+                            </h3>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {conflict.incoming.nama} · {conflict.incoming.entri.header.unitKerja || "Tanpa unit"} ·{" "}
+                              {conflict.incoming.entri.header.tahunPelaksanaan}
+                            </p>
+                          </div>
+
+                          <div className="space-y-5 p-3 sm:p-4">
+                            {fields.length > 0 && (
+                              <section>
+                                <h4 className="mb-2 text-sm font-bold text-[#1b3560]">Perubahan header</h4>
+                                <div className="space-y-2">
+                                  {fields.map(({ key, label }) => {
+                                    const choiceKey = `${conflict.id}:header:${key}`;
+                                    const selected = pilihanKonflik[choiceKey] ?? "current";
+                                    return (
+                                      <div key={key} className="rounded-lg border border-[#e2e8f0] p-3">
+                                        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p>
+                                        <div className="grid gap-2 md:grid-cols-2">
+                                          {(["incoming", "current"] as const).map((choice) => {
+                                            const value = choice === "incoming"
+                                              ? conflict.incoming.entri.header[key]
+                                              : conflict.current.header[key];
+                                            return (
+                                              <label
+                                                key={choice}
+                                                className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm ${
+                                                  selected === choice
+                                                    ? "border-[#2a5aa8] bg-[#eaf0fa] text-[#1b3560]"
+                                                    : "border-slate-200 bg-white text-slate-700"
+                                                }`}
+                                              >
+                                                <input
+                                                  type="radio"
+                                                  name={choiceKey}
+                                                  checked={selected === choice}
+                                                  onChange={() => pilihKonflik(choiceKey, choice)}
+                                                  className="mt-1 accent-[#1f4e8c]"
+                                                />
+                                                <span className="min-w-0">
+                                                  <span className="block text-[11px] font-bold uppercase tracking-wide">
+                                                    {choice === "incoming" ? "Incoming change" : "Current change"}
+                                                  </span>
+                                                  <span className="mt-1 block whitespace-pre-wrap break-words">
+                                                    {formatHeaderValue(key, value)}
+                                                  </span>
+                                                </span>
+                                              </label>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </section>
+                            )}
+
+                            {months.length > 0 && (
+                              <section>
+                                <h4 className="mb-2 text-sm font-bold text-[#1b3560]">Perubahan per bulan</h4>
+                                <div className="space-y-2">
+                                  {months.map((month) => {
+                                    const choiceKey = `${conflict.id}:month:${month.bulan}`;
+                                    const selected = pilihanKonflik[choiceKey] ??
+                                      (month.current ? "current" : "incoming");
+                                    return (
+                                      <div key={month.bulan} className="rounded-lg border border-[#e2e8f0] p-3">
+                                        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+                                          {month.bulan}
+                                        </p>
+                                        <div className="grid gap-2 md:grid-cols-2">
+                                          {(["incoming", "current"] as const).map((choice) => {
+                                            const value = choice === "incoming"
+                                              ? month.incoming
+                                              : month.current;
+                                            return (
+                                              <label
+                                                key={choice}
+                                                className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm ${
+                                                  selected === choice
+                                                    ? "border-[#2a5aa8] bg-[#eaf0fa] text-[#1b3560]"
+                                                    : "border-slate-200 bg-white text-slate-700"
+                                                }`}
+                                              >
+                                                <input
+                                                  type="radio"
+                                                  name={choiceKey}
+                                                  checked={selected === choice}
+                                                  onChange={() => pilihKonflik(choiceKey, choice)}
+                                                  className="mt-1 accent-[#1f4e8c]"
+                                                />
+                                                <span className="min-w-0">
+                                                  <span className="block text-[11px] font-bold uppercase tracking-wide">
+                                                    {choice === "incoming" ? "Incoming change" : "Current change"}
+                                                  </span>
+                                                  <span className="mt-1 block whitespace-pre-wrap break-words">
+                                                    {monthSummary(value)}
+                                                  </span>
+                                                </span>
+                                              </label>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </section>
+                            )}
+
+                            {fields.length === 0 && months.length === 0 && (
+                              <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                                Tidak ada perbedaan. Data yang ada akan dipertahankan.
+                              </p>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+
+                  <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-[#dbe6f7] bg-white p-3 sm:flex-row sm:justify-end sm:px-6">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setKonflik(null);
+                        setPilihanKonflik({});
+                        setInfo("");
+                      }}
+                      disabled={menyimpanDb}
+                      className="rounded-full px-5 py-2.5 text-sm font-bold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void simpanResolusiKonflik()}
+                      disabled={menyimpanDb}
+                      className="rounded-full bg-[#1f4e8c] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#173c70] disabled:cursor-wait disabled:opacity-60"
+                    >
+                      {menyimpanDb ? "Menyimpan…" : "Simpan pilihan"}
+                    </button>
+                  </footer>
+                </section>
+                </div>
+              </ModalPortal>
             )}
 
             {/* File terpilih */}
@@ -820,6 +1476,7 @@ export default function ImportJson() {
                                               kunci={`${idx}-${files.length}`}
                                               selesai={selesai}
                                               onToggle={toggle}
+                                              onUbahHeader={(data) => ubahHeader(idx, data)}
                                               onUbahBulanan={(data) => ubahBulanan(idx, data)}
                                             />
                                           </td>
@@ -909,6 +1566,7 @@ export default function ImportJson() {
                                       kunci={`${idx}-${files.length}`}
                                       selesai={selesai}
                                       onToggle={toggle}
+                                      onUbahHeader={(data) => ubahHeader(idx, data)}
                                       onUbahBulanan={(data) => ubahBulanan(idx, data)}
                                     />
                                   </div>

@@ -1,14 +1,88 @@
 @import "tailwindcss";
+
+:root {
+  --theme-navy: #19354a;
+  --theme-navy-deep: #122a3c;
+  --theme-red: #a83d46;
+  --theme-red-dark: #84323a;
+  --theme-red-soft: #f7ecec;
+  --theme-canvas: #f6f5f1;
+  --theme-border: #e5e3de;
+  --theme-muted: #687684;
+  --theme-gold: #b89b66;
+}
+
 @theme {
   --font-sans: 'Inter', sans-serif;
-  
-  --color-gov-50: #f0f4f8;
-  --color-gov-100: #d9e2ec;
-  --color-gov-500: #334e68;
-  --color-gov-600: #243b53;
-  --color-gov-700: #102a43;
-  --color-gov-800: #0b69a3;
-  --color-gov-900: #035388;
+
+  --color-brand-navy: var(--theme-navy);
+  --color-brand-navy-deep: var(--theme-navy-deep);
+  --color-brand-red: var(--theme-red);
+  --color-brand-red-dark: var(--theme-red-dark);
+  --color-brand-red-soft: var(--theme-red-soft);
+  --color-brand-canvas: var(--theme-canvas);
+  --color-brand-border: var(--theme-border);
+  --color-brand-muted: var(--theme-muted);
+  --color-brand-gold: var(--theme-gold);
+
+  --color-gov-50: var(--theme-canvas);
+  --color-gov-100: var(--theme-border);
+  --color-gov-500: var(--theme-muted);
+  --color-gov-600: var(--theme-navy);
+  --color-gov-700: var(--theme-navy-deep);
+  --color-gov-800: var(--theme-red);
+  --color-gov-900: var(--theme-red-dark);
+}
+
+body {
+  background-color: var(--theme-canvas);
+}
+
+@keyframes page-route-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.995);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes page-route-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-route-transition {
+    animation: page-route-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .page-route-progress {
+    position: fixed;
+    z-index: 60;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    transform-origin: left center;
+    background: linear-gradient(
+      90deg,
+      var(--theme-navy),
+      var(--theme-red),
+      var(--theme-gold)
+    );
+    box-shadow: 0 1px 8px color-mix(in srgb, var(--theme-red) 25%, transparent);
+    pointer-events: none;
+    animation: page-route-progress 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 @keyframes triwulan-in {
@@ -30,6 +104,27 @@
     animation-delay: calc(var(--i, 0) * 100ms);
   }
 }
+
+@keyframes profile-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem) scale(0.97);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-profile-menu {
+    transform-origin: top right;
+    animation: profile-menu-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
 /* Custom Scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
     height: 8px;

@@ -50,7 +50,11 @@ export function PengaturanTahunGlobal({
       </div>
 
       {loading ? (
-        <p className="mt-4 text-xs text-slate-500">Memuat pilihan tahun…</p>
+        <div role="status" aria-label="Memuat pilihan tahun" className="mt-4 flex animate-pulse gap-3 motion-reduce:animate-none">
+          {[0, 1, 2].map((item) => (
+            <span key={item} className="h-4 w-16 rounded-full bg-slate-200" />
+          ))}
+        </div>
       ) : availableYears.length === 0 ? (
         <p className="mt-4 text-xs text-slate-500">Belum ada aktivitas logbook bertahun valid.</p>
       ) : (

@@ -2,6 +2,7 @@ import { useLogbookData } from '@lib/LogbookDataContext'
 import { useYear } from '@lib/YearContext'
 import ActivityHeader from '@components/logbook/ActivityHeader'
 import ProfileCard from '@components/logbook/userIdentity'
+import DataLoading from '@components/DataLoading'
 
 export default function LogbookPage() {
   const { profile, activities, globalLogbookYears, loading, error, updateActivityHeader, updateActivityMonthly } = useLogbookData()
@@ -13,7 +14,7 @@ export default function LogbookPage() {
     : activities.filter((activity) => visibleYears.includes(activity.header.tahunPelaksanaan))
 
   if (loading) {
-    return <div className="p-4 sm:p-6 pt-24 text-slate-500">Memuat data logbook...</div>
+    return <DataLoading label="Memuat data logbook..." />
   }
 
   if (error) {

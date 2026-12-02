@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import ModalPortal from "@components/ModalPortal";
 import { unduhTemplateRekapPendanaan } from "@lib/excelRekapPendanaan";
 
 type ModeImport = "tambah" | "ganti";
@@ -72,12 +73,13 @@ export default function ImportRekapPendanaanModal({
   const sibuk = memproses || menyimpan;
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !sibuk) onClose();
-      }}
-    >
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !sibuk) onClose();
+        }}
+      >
       <div
         role="dialog"
         aria-modal="true"
@@ -225,6 +227,7 @@ export default function ImportRekapPendanaanModal({
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </ModalPortal>
   );
 }

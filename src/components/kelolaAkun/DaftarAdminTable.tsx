@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { kecil, kelasInput, type AdminRingkas } from "./shared";
+import DataLoading from "@components/DataLoading";
 
 type DaftarAdminTableProps = {
   adminList: AdminRingkas[];
@@ -37,7 +38,7 @@ export function DaftarAdminTable({ adminList, adminMemuat, adminGalat, onRetry }
       )}
 
       {adminMemuat ? (
-        <p className="px-5 py-6 text-sm text-slate-500">Memuat daftar admin…</p>
+        <DataLoading label="Memuat daftar admin..." variant="inline" rows={2} />
       ) : adminTampil.length === 0 ? (
         <p className="px-5 py-6 text-sm text-slate-500">
           {adminList.length === 0 ? "Belum ada akun admin." : "Tidak ada yang cocok dengan pencarian."}

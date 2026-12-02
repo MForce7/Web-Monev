@@ -229,9 +229,17 @@ type ImportEntry = {
     judulAktivitas: string;
     tahunPelaksanaan: number;
     targetOutputs: TargetPayload[];
-    progresTotal: number;
-    progresKeterangan: string;
-    statusPelaksanaan: string;
+    progresTotal?: number;
+    progresKeterangan?: string;
+    statusPelaksanaan?: string;
+    kategoriPendanaan?: string;
+    unitPengampuDifa?: string;
+    programSkemaPendanaan?: string;
+    judulKontrak?: string;
+    targetPenerimaan?: number;
+    targetPenggunaan?: number;
+    banyakTermin?: number;
+    statusKontrak?: string;
   };
   bulanan: ImportMonth[];
 };
@@ -266,13 +274,23 @@ function percentage(value: unknown, label: string): number {
   return parsed;
 }
 
+function nonNegativeNumber(value: unknown, label: string): number {
+  const parsed = Number(value ?? 0);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`${label} harus berupa angka nol atau lebih.`);
+  }
+  return parsed;
+}
+
 function parseAttachments(value: unknown): ImportAttachment[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
     const row = record(item);
     const label = text(row.label);
     const rawUrl = text(row.url);
-    const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
+    const isHttpUrl = /^https?:\/\//i.test(rawUrl);
+    const isEmbeddedImage = /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/]+=*$/i.test(rawUrl);
+    const url = isHttpUrl || isEmbeddedImage ? rawUrl : "";
     return label || url ? [{ label: label || url, url }] : [];
   });
 }
@@ -292,6 +310,7 @@ function parseOutput(value: unknown, label: string): ImportOutput {
 function parseImportEntry(value: unknown, index: number): ImportEntry {
   const row = record(value);
   const header = record(row.header);
+  const hasHeaderField = (field: string) => Object.prototype.hasOwnProperty.call(header, field);
   const namaKetua = text(header.namaKetua);
   if (!namaKetua) throw new Error(`Nama ketua pada data ke-${index + 1} wajib diisi.`);
 
@@ -348,9 +367,39 @@ function parseImportEntry(value: unknown, index: number): ImportEntry {
       judulAktivitas: text(header.judulAktivitas),
       tahunPelaksanaan,
       targetOutputs,
-      progresTotal: percentage(header.progresTotal, `Progres total data ke-${index + 1}`),
-      progresKeterangan: text(header.progresKeterangan),
-      statusPelaksanaan: text(header.statusPelaksanaan),
+      ...(hasHeaderField("progresTotal")
+        ? { progresTotal: percentage(header.progresTotal, `Progres total data ke-${index + 1}`) }
+        : {}),
+      ...(hasHeaderField("progresKeterangan")
+        ? { progresKeterangan: text(header.progresKeterangan) }
+        : {}),
+      ...(hasHeaderField("statusPelaksanaan")
+        ? { statusPelaksanaan: text(header.statusPelaksanaan) }
+        : {}),
+      ...(hasHeaderField("kategoriPendanaan")
+        ? { kategoriPendanaan: text(header.kategoriPendanaan) }
+        : {}),
+      ...(hasHeaderField("unitPengampuDifa")
+        ? { unitPengampuDifa: text(header.unitPengampuDifa) }
+        : {}),
+      ...(hasHeaderField("programSkemaPendanaan")
+        ? { programSkemaPendanaan: text(header.programSkemaPendanaan) }
+        : {}),
+      ...(hasHeaderField("judulKontrak")
+        ? { judulKontrak: text(header.judulKontrak) }
+        : {}),
+      ...(hasHeaderField("targetPenerimaan")
+        ? { targetPenerimaan: nonNegativeNumber(header.targetPenerimaan, `Target penerimaan data ke-${index + 1}`) }
+        : {}),
+      ...(hasHeaderField("targetPenggunaan")
+        ? { targetPenggunaan: nonNegativeNumber(header.targetPenggunaan, `Target penggunaan data ke-${index + 1}`) }
+        : {}),
+      ...(hasHeaderField("banyakTermin")
+        ? { banyakTermin: nonNegativeNumber(header.banyakTermin, `Banyak termin data ke-${index + 1}`) }
+        : {}),
+      ...(hasHeaderField("statusKontrak")
+        ? { statusKontrak: text(header.statusKontrak) }
+        : {}),
     },
     bulanan,
   };
@@ -466,17 +515,17 @@ async function simpanImportLogbook(
     satuan_kerja: header.satuanKerja || profile.satuan_kerja || "",
     judul_aktivitas: judul || String(activity?.judul_aktivitas ?? ""),
     tahun_pelaksanaan: header.tahunPelaksanaan,
-    progres_total: header.progresTotal || Number(activity?.progres_total ?? 0),
-    progres_keterangan: header.progresKeterangan || String(activity?.progres_keterangan ?? ""),
-    status_pelaksanaan: header.statusPelaksanaan || String(activity?.status_pelaksanaan ?? "Persiapan"),
-    kategori_pendanaan: String(activity?.kategori_pendanaan ?? "Rupiah Murni"),
-    unit_pengampu_difa: String(activity?.unit_pengampu_difa ?? ""),
-    program_skema_pendanaan: String(activity?.program_skema_pendanaan ?? ""),
-    judul_kontrak: String(activity?.judul_kontrak ?? ""),
-    target_penerimaan: Number(activity?.target_penerimaan ?? 0),
-    target_penggunaan: Number(activity?.target_penggunaan ?? 0),
-    banyak_termin: Number(activity?.banyak_termin ?? 0),
-    status_kontrak: String(activity?.status_kontrak ?? ""),
+    progres_total: header.progresTotal ?? Number(activity?.progres_total ?? 0),
+    progres_keterangan: header.progresKeterangan ?? String(activity?.progres_keterangan ?? ""),
+    status_pelaksanaan: header.statusPelaksanaan ?? String(activity?.status_pelaksanaan ?? "Persiapan"),
+    kategori_pendanaan: header.kategoriPendanaan ?? String(activity?.kategori_pendanaan ?? "Rupiah Murni"),
+    unit_pengampu_difa: header.unitPengampuDifa ?? String(activity?.unit_pengampu_difa ?? ""),
+    program_skema_pendanaan: header.programSkemaPendanaan ?? String(activity?.program_skema_pendanaan ?? ""),
+    judul_kontrak: header.judulKontrak ?? String(activity?.judul_kontrak ?? ""),
+    target_penerimaan: header.targetPenerimaan ?? Number(activity?.target_penerimaan ?? 0),
+    target_penggunaan: header.targetPenggunaan ?? Number(activity?.target_penggunaan ?? 0),
+    banyak_termin: header.banyakTermin ?? Number(activity?.banyak_termin ?? 0),
+    status_kontrak: header.statusKontrak ?? String(activity?.status_kontrak ?? ""),
     updated_at: new Date().toISOString(),
   };
 
@@ -706,12 +755,30 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
 
-    if (body.action === "import_logbook") {
-      if (!Array.isArray(body.entries) || body.entries.length === 0) {
+    if (
+      body.action === "import_logbook" ||
+      (!body.action && Array.isArray(body.logbook))
+    ) {
+      const entriesRaw = Array.isArray(body.entries) ? body.entries : body.logbook;
+      if (!Array.isArray(entriesRaw) || entriesRaw.length === 0) {
         throw new Error("Tidak ada logbook yang bisa diimport.");
       }
 
-      const entries = body.entries.map(parseImportEntry);
+      const entries = entriesRaw.map((entry, index) => {
+        const row = record(entry);
+        const header = record(row.header);
+        const tahun = header.tahunPelaksanaan ?? body.tahun ?? body.tahunPelaksanaan;
+        return parseImportEntry(
+          {
+            ...row,
+            header: {
+              ...header,
+              ...(tahun === undefined ? {} : { tahunPelaksanaan: tahun }),
+            },
+          },
+          index,
+        );
+      });
       const gabung = body.gabung !== false;
       const { data: profiles, error: profilesError } = await adminClient
         .from("profiles")

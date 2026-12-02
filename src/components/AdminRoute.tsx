@@ -1,12 +1,13 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '@lib/AuthContext'
+import DataLoading from '@components/DataLoading'
 
 export default function AdminRoute() {
   const { session, sessionLoading, role, roleLoading } = useAuth()
   const location = useLocation()
 
   if (sessionLoading || roleLoading) {
-    return <p className="p-6 text-sm">Memuat...</p>
+    return <DataLoading label="Memeriksa akses administrator..." />
   }
 
   if (!session) {
