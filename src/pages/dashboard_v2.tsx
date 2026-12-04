@@ -7,12 +7,15 @@ import Leaderboard, { type LeaderboardData } from "@components/dashboard_2/leade
 import  TabelPemantauan  from "@components/dashboard_2/pemantauan/TabelPemantauan.tsx";
 import type { DashboardData } from "@/types/dashboard";
 import { useAuth } from "@lib/AuthContext";
+import { useYear } from "@lib/YearContext";
 import { fetchAgendas } from "@lib/supabaseAgendaData";
 import { fetchLeaderboardData, fetchTriwulanDashboardData } from "@lib/analyticsData";
 
 export default function DashboardV2() {
   const { role } = useAuth();
   const isAdmin = role === "admin";
+  const { year: selectedYear, currentYear } = useYear();
+  const dashboardYear = isAdmin ? selectedYear : currentYear;
 
   const today = new Date();
   const todayKey = toKey(today.getFullYear(), today.getMonth(), today.getDate());
@@ -23,9 +26,12 @@ export default function DashboardV2() {
   const [agendas, setAgendas] = useState<Agenda[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
-  const [leaderboardData, setLeaderboardData] = useState<LeaderboardData | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [dashboardResult, setDashboardResult] = useState<{
+    year: number;
+    dashboard: DashboardData;
+    leaderboard: LeaderboardData;
+  } | null>(null);
+  const [loadError, setLoadError] = useState<{ year: number; message: string } | null>(null);
 
   // Filter untuk tabel Pemantauan (hanya pusat riset, tanpa bulan)
   const [pusatRiset, setPusatRiset] = useState<string | null>(null);
@@ -33,13 +39,29 @@ export default function DashboardV2() {
   useEffect(() => {
     fetchAgendas().then(setAgendas).catch(() => {});
 
-    Promise.all([fetchTriwulanDashboardData(), fetchLeaderboardData()])
-      .then(([dash, leaderboard]) => {
-        setDashboardData(dash);
-        setLeaderboardData(leaderboard);
-      })
-      .catch((err: Error) => setLoadError(err.message));
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([fetchTriwulanDashboardData(dashboardYear), fetchLeaderboardData(dashboardYear)])
+      .then(([dashboard, leaderboard]) => {
+        if (cancelled) return;
+        setDashboardResult({ year: dashboardYear, dashboard, leaderboard });
+        setLoadError(null);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setLoadError({ year: dashboardYear, message: err.message });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dashboardYear]);
+
+  const dashboardData = dashboardResult?.dashboard ?? null;
+  const leaderboardData = dashboardResult?.leaderboard ?? null;
+  const currentLoadError = loadError?.year === dashboardYear ? loadError.message : null;
+  const isLoadingDashboard = dashboardResult?.year !== dashboardYear && !currentLoadError;
 
   const byDate = useMemo(() => {
     const map: Record<string, Agenda[]> = {};
@@ -99,18 +121,41 @@ export default function DashboardV2() {
         </div>
       </div>
       )}
-      {loadError && (
-        <p className="px-6 py-4 text-sm text-red-600">Gagal memuat data statistik: {loadError}</p>
+      {currentLoadError && (
+        <p role="alert" className="px-6 py-4 text-sm text-red-600">
+          Gagal memuat data statistik tahun {dashboardYear}: {currentLoadError}
+          {dashboardResult && dashboardResult.year !== dashboardYear &&
+            ` Data tahun ${dashboardResult.year} terakhir berhasil dimuat masih ditampilkan.`}
+        </p>
       )}
 
-      {dashboardData && <TriwulanStat statData={dashboardData} />}
-      {leaderboardData && <Leaderboard data={leaderboardData} />}
+      <div className="relative min-h-56 w-full" aria-busy={isLoadingDashboard}>
+        {dashboardData && leaderboardData && (
+          <div className={`transition-all duration-300 ${isLoadingDashboard ? "scale-[0.995] opacity-45 blur-[1px]" : "scale-100 opacity-100 blur-0"}`}>
+            <TriwulanStat statData={dashboardData} />
+            <Leaderboard data={leaderboardData} />
+          </div>
+        )}
+        <div
+          role="status"
+          aria-live="polite"
+          aria-hidden={!isLoadingDashboard}
+          className={`absolute inset-0 z-10 flex items-center justify-center bg-white/35 backdrop-blur-[1px] transition-opacity duration-300 ${
+            isLoadingDashboard ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        >
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#1b3560] shadow-md">
+            <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+            Memuat data tahun {dashboardYear}…
+          </span>
+        </div>
+      </div>
 
       {/* Tabel Pemantauan (dipindah dari halaman Rekapitulasi) */}
       <div className="w-full bg-[#F6F6F6] px-4 py-8 font-sans text-[#353535] sm:px-8 sm:py-10">
         <div className="mx-auto max-w-[1320px] min-w-0">
           <div className="min-w-0">
-            <TabelPemantauan bulan={null} pusatRiset={pusatRiset} onChangePusatRiset={setPusatRiset} />
+            <TabelPemantauan tahun={dashboardYear} pusatRiset={pusatRiset} onChangePusatRiset={setPusatRiset} />
           </div>
         </div>
       </div>

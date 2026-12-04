@@ -35,9 +35,18 @@ export async function simpanImportLogbookDiDb(
   entries: { header: HeaderData; bulanan: MonthData[] }[],
   gabung: boolean,
 ): Promise<HasilSimpanImportLogbook> {
+  const tahun = new Set(entries.map((entry) => entry.header.tahunPelaksanaan));
   const { data, error } = await supabase.functions.invoke<HasilSimpanImportLogbook>(
     'manage-researcher',
-    { body: { action: 'import_logbook', entries, gabung } },
+    {
+      body: {
+        action: 'import_logbook',
+        versi: 1,
+        ...(tahun.size === 1 ? { tahun: entries[0].header.tahunPelaksanaan } : {}),
+        logbook: entries,
+        gabung,
+      },
+    },
   )
 
   if (error) {
@@ -157,7 +166,7 @@ const SELECT_QUERY = `
  * Dipakai saat user klik "Simpan Perubahan" di ActivityHeader.
  */
 export async function updateActivityHeaderInDb(activityId: string, header: HeaderData): Promise<void> {
-  const { error: headerError } = await supabase
+  const { data: updatedActivity, error: headerError } = await supabase
     .from('activities')
     .update({
       nama_ketua: header.namaKetua,
@@ -179,9 +188,12 @@ export async function updateActivityHeaderInDb(activityId: string, header: Heade
       updated_at: new Date().toISOString(),
     })
     .eq('id', activityId)
+    .select('id')
+    .maybeSingle()
   // ...sisanya sama persis seperti sebelumnya
 
   if (headerError) throw new Error(headerError.message)
+  if (!updatedActivity) throw new Error('Aktivitas tidak ditemukan atau tidak dapat diperbarui.')
 
   // Sinkronkan target_outputs: hapus semua baris lama, insert ulang yang sekarang ada
   const { error: deleteError } = await supabase

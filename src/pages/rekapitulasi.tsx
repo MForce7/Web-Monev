@@ -8,6 +8,7 @@ import {
   fetchRekapitulasi,
   type DataRekapitulasi,
 } from "@lib/supabaseRekapitulasi";
+import DataLoading from "@components/DataLoading";
 
 const logbook = { CFC, RIIM, PRIS } as const; // menu yang memakai dropdown
 const output = { Purwarupa, Model, Publikasi, KI, Paten, "Hak Cipta": HakCipta } as const;
@@ -138,9 +139,11 @@ export default function Rekapitulasi() {
             <div className="tabel-biru min-w-0">
               {Logbook ? (
                 memuatRekap ? (
-                  <p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500">
-                    Memuat rekapitulasi dari Supabase...
-                  </p>
+                  <DataLoading
+                    label="Memuat rekapitulasi dari Supabase..."
+                    variant="inline"
+                    rows={4}
+                  />
                 ) : galatRekap ? (
                   <div className="flex flex-col items-center gap-3 rounded-xl bg-white p-6 text-center">
                     <p role="alert" className="text-sm text-red-600">
@@ -163,9 +166,11 @@ export default function Rekapitulasi() {
                 )
               ) : Output ? (
                 memuatRekap ? (
-                  <p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500">
-                    Memuat rekapitulasi dari Supabase...
-                  </p>
+                  <DataLoading
+                    label="Memuat rekapitulasi dari Supabase..."
+                    variant="inline"
+                    rows={4}
+                  />
                 ) : galatRekap ? (
                   <div className="flex flex-col items-center gap-3 rounded-xl bg-white p-6 text-center">
                     <p role="alert" className="text-sm text-red-600">

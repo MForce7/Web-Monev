@@ -3,7 +3,7 @@
 // import { JUMLAH_BARIS_KOSONG } from "../../../config/Datacontoh.ts";
 // import rekapOutput from "../../../data/rekapOutput.json";
 import DropdownPusatRiset from "@components/rekapitulasi/DropdownPusatRiset.tsx";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { GRAD_CARD } from "@config/Warna.ts";
 import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
 // import DropdownPusatRiset from "../DropdownPusatRiset.tsx";
@@ -11,6 +11,7 @@ import { fetchPemantauanData } from "@lib/supabasePemantauanData.ts";
 import type { BarisPantau } from "./types";
 import { BULAN } from "./types";
 import { cetakPdfPemantauan } from "@lib/pemantauan";
+import DataLoading from "@components/DataLoading";
 import {
   th,
   td,
@@ -23,45 +24,105 @@ import {
   stickyHead3,
   stickyHead4,
 } from "./styles";
-import { FragmentHead, FragmentSel } from "./SelTabel";
+import { FragmentHead, FragmentSel, ResizeHandle } from "./SelTabel";
 import { TombolPanah } from "./TombolPanah";
+
+const COLUMN_COUNT = 4 + BULAN.length * 2;
+const MIN_COLUMN_WIDTHS = [
+  40, 90, 100, 100,
+  ...Array.from({ length: BULAN.length }, () => [88, 100]).flat(),
+];
+const MAX_COLUMN_WIDTH = 720;
 
 // bulan tetap ada di tipe props supaya cocok dengan komponen lain, tapi tidak dipakai di sini
 type Props = {
-  bulan?: string | null;
+  tahun: number;
   pusatRiset: string | null;
   /** Kalau diisi, dropdown pusat riset tampil di samping tombol Cetak */
   onChangePusatRiset?: (v: string | null) => void;
 };
 
-export default function TabelPemantauan({ pusatRiset, onChangePusatRiset }: Props) {
+export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset }: Props) {
+  const [lebarKolom, setLebarKolom] = useState<number[]>(() => {
+    const mobile = typeof window !== "undefined" && window.innerWidth < 768;
+    return [
+      mobile ? 44 : 56,
+      mobile ? 120 : 200,
+      mobile ? 140 : 220,
+      mobile ? 120 : 180,
+      ...Array.from({ length: BULAN.length }, () => [120, 140]).flat(),
+    ];
+  });
+  const resizeCleanup = useRef<(() => void) | null>(null);
+
+  const mulaiUbahLebar = useCallback((index: number, event: PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    resizeCleanup.current?.();
+
+    const startX = event.clientX;
+    const startWidth = lebarKolom[index];
+    const onMove = (moveEvent: globalThis.PointerEvent) => {
+      const minWidth = MIN_COLUMN_WIDTHS[index] ?? 80;
+      const nextWidth = Math.max(minWidth, Math.min(MAX_COLUMN_WIDTH, startWidth + moveEvent.clientX - startX));
+      setLebarKolom((current) => current.map((width, column) => column === index ? nextWidth : width));
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", cleanup);
+      window.removeEventListener("pointercancel", cleanup);
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+      resizeCleanup.current = null;
+    };
+
+    resizeCleanup.current = cleanup;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", cleanup);
+    window.addEventListener("pointercancel", cleanup);
+  }, [lebarKolom]);
+
+  useEffect(() => () => resizeCleanup.current?.(), []);
+
+  const totalLebarTabel = lebarKolom.reduce((total, width) => total + width, 0);
+  const gayaSticky = {
+    "--no-w": `${lebarKolom[0]}px`,
+    "--nama-w": `${lebarKolom[1]}px`,
+    "--judul-w": `${lebarKolom[2]}px`,
+    "--unit-w": `${lebarKolom[3]}px`,
+    "--sticky-w": `${lebarKolom.slice(0, 4).reduce((total, width) => total + width, 0)}px`,
+  } as CSSProperties;
+
   /* ---------- Data ----------
      Diambil langsung dari Supabase (tabel activities + monthly_reports), lalu status
      tiap bulan dihitung lewat periksaIsi() berdasarkan isian asli logbook-nya. */
-  const [semua, setSemua] = useState<BarisPantau[]>([]);
-  const [memuat, setMemuat] = useState(true);
-  const [galat, setGalat] = useState<string | null>(null);
+  const [hasilPemuatan, setHasilPemuatan] = useState<{ tahun: number; data: BarisPantau[] } | null>(null);
+  const [errorPemuatan, setErrorPemuatan] = useState<{ tahun: number; pesan: string } | null>(null);
+  const semua = useMemo(
+    () => hasilPemuatan?.tahun === tahun ? hasilPemuatan.data : [],
+    [hasilPemuatan, tahun],
+  );
+  const memuat = hasilPemuatan?.tahun !== tahun && errorPemuatan?.tahun !== tahun;
+  const galat = errorPemuatan?.tahun === tahun ? errorPemuatan.pesan : null;
 
   useEffect(() => {
     let batal = false;
-    setMemuat(true);
-    setGalat(null);
 
-    fetchPemantauanData()
+    fetchPemantauanData(tahun)
       .then((hasil) => {
-        if (!batal) setSemua(hasil);
+        if (batal) return;
+        setHasilPemuatan({ tahun, data: hasil });
+        setErrorPemuatan(null);
       })
       .catch((err: Error) => {
-        if (!batal) setGalat(err.message);
-      })
-      .finally(() => {
-        if (!batal) setMemuat(false);
+        if (!batal) setErrorPemuatan({ tahun, pesan: err.message });
       });
 
     return () => {
       batal = true;
     };
-  }, []);
+  }, [tahun]);
 
   // Daftar unit kerja / pusat riset dibentuk dari data asli (bukan daftar statis),
   // supaya pilihan filter selalu cocok dengan nilai yang benar-benar ada di database.
@@ -130,12 +191,14 @@ export default function TabelPemantauan({ pusatRiset, onChangePusatRiset }: Prop
   return (
     // Pembungkus luar membawa bayangan + sudut bulat; bagian dalam dipotong dengan clip-path
     <div className="w-full min-w-0 rounded-2xl shadow-[0_6px_18px_rgba(27,63,120,0.14)]">
-      <section className="isolate w-full overflow-hidden rounded-2xl bg-white [--no-w:44px] [--nama-w:120px] [--judul-w:140px] [--unit-w:120px] [--sticky-w:424px] [clip-path:inset(0_round_1rem)] md:[--no-w:56px] md:[--nama-w:200px] md:[--judul-w:220px] md:[--unit-w:180px] md:[--sticky-w:656px]">
+      <section style={gayaSticky} className="isolate w-full overflow-hidden rounded-2xl bg-white [clip-path:inset(0_round_1rem)]">
         {/* Bilah atas: judul di kiri; dropdown pusat riset + tombol Cetak di kanan.
             z-40 supaya daftar dropdown tampil di atas tabel (kolom sticky memakai z-10 sampai z-30). */}
         <div className="relative z-40 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#dbe6f7] bg-white px-3 py-2 sm:px-4">
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[#1b3560]">Pemantauan pengisian logbook</p>
+            <p className="truncate text-sm font-bold text-[#1b3560]">
+              Pemantauan pengisian logbook <span className="font-semibold text-slate-500">— {tahun}</span>
+            </p>
             <p className="truncate text-xs text-slate-500">{pusatRiset ?? "Semua pusat riset"}</p>
           </div>
           <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
@@ -175,9 +238,11 @@ export default function TabelPemantauan({ pusatRiset, onChangePusatRiset }: Prop
 
         {/* status memuat / gagal ambil data dari Supabase */}
         {memuat && (
-          <p className="border-b border-[#dbe6f7] bg-[#f5f8fd] px-3 py-2 text-center text-xs text-slate-500 sm:px-4">
-            Memuat data pemantauan...
-          </p>
+          <DataLoading
+            label="Memuat data pemantauan..."
+            variant="inline"
+            rows={2}
+          />
         )}
         {galat && (
           <p className="border-b border-[#dbe6f7] bg-red-50 px-3 py-2 text-center text-xs text-red-600 sm:px-4">
@@ -202,20 +267,37 @@ export default function TabelPemantauan({ pusatRiset, onChangePusatRiset }: Prop
                 onScroll={cek}
                 className="overflow-x-auto overscroll-x-contain [scrollbar-color:#2a5aa8_#eaf0fa] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-[#eaf0fa] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#2a5aa8]"
               >
-                <table className="w-full border-separate border-spacing-0">
+                <table className="table-fixed border-separate border-spacing-0" style={{ width: totalLebarTabel }}>
+                  <colgroup>
+                    {Array.from({ length: COLUMN_COUNT }, (_, column) => (
+                      <col key={column} style={{ width: lebarKolom[column] }} />
+                    ))}
+                  </colgroup>
                   <thead style={{ background: GRAD_CARD }}>
                     <tr>
-                      <th rowSpan={2} className={`${th} ${stickyHead1} bg-[#1b3f78] border-b`}>No</th>
-                      <th rowSpan={2} className={`${th} ${stickyHead2} bg-[#1b3f78] border-b text-left`}>Nama Ketua Tim</th>
-                      <th rowSpan={2} className={`${th} ${stickyHead3} bg-[#1b3f78] border-b text-left`}>Judul</th>
-                      <th rowSpan={2} className={`${th} ${stickyHead4} bg-[#1b3f78] border-b text-left`}>Unit Kerja</th>
+                      <th rowSpan={2} className={`${th} ${stickyHead1} bg-[#1b3f78] border-b pr-4 whitespace-normal break-words [overflow-wrap:anywhere]`}>
+                        No <ResizeHandle column={0} label="No" onResize={mulaiUbahLebar} />
+                      </th>
+                      <th rowSpan={2} className={`${th} ${stickyHead2} bg-[#1b3f78] border-b text-left pr-4 whitespace-normal break-words [overflow-wrap:anywhere]`}>
+                        Nama Ketua Tim <ResizeHandle column={1} label="Nama Ketua Tim" onResize={mulaiUbahLebar} />
+                      </th>
+                      <th rowSpan={2} className={`${th} ${stickyHead3} bg-[#1b3f78] border-b text-left pr-4 whitespace-normal break-words [overflow-wrap:anywhere]`}>
+                        Judul <ResizeHandle column={2} label="Judul" onResize={mulaiUbahLebar} />
+                      </th>
+                      <th rowSpan={2} className={`${th} ${stickyHead4} bg-[#1b3f78] border-b text-left pr-4 whitespace-normal break-words [overflow-wrap:anywhere]`}>
+                        Unit Kerja <ResizeHandle column={3} label="Unit Kerja" onResize={mulaiUbahLebar} />
+                      </th>
                       {BULAN.map((b) => (
-                        <th key={b} colSpan={2} className={`${th} min-w-[260px] border-b text-xs`}>{b}</th>
+                        <th key={b} colSpan={2} className={`${th} border-b text-xs`}>{b}</th>
                       ))}
                     </tr>
                     <tr>
-                      {BULAN.map((b) => (
-                        <FragmentHead key={b} />
+                      {BULAN.map((b, monthIndex) => (
+                        <FragmentHead
+                          key={b}
+                          startColumn={4 + monthIndex * 2}
+                          onResize={mulaiUbahLebar}
+                        />
                       ))}
                     </tr>
                   </thead>
@@ -232,10 +314,10 @@ export default function TabelPemantauan({ pusatRiset, onChangePusatRiset }: Prop
                         >
                           <td className={`${td} ${stickyBody1} h-[52px] bg-inherit`}>{d ? i + 1 : null}</td>
                           <td className={`${td} ${stickyBody2} bg-inherit text-left font-medium`}>{d?.nama}</td>
-                          <td className={`${td} ${stickyBody3} bg-inherit truncate text-left`} title={d?.judul}>
+                          <td className={`${td} ${stickyBody3} bg-inherit text-left`} title={d?.judul}>
                             {d?.judul || "-"}
                           </td>
-                          <td className={`${td} ${stickyBody4} bg-inherit truncate text-left`} title={d?.pusatRiset}>
+                          <td className={`${td} ${stickyBody4} bg-inherit text-left`} title={d?.pusatRiset}>
                             {d?.pusatRiset || "-"}
                           </td>
                           {BULAN.map((b) => {

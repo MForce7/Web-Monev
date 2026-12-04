@@ -15,7 +15,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   const { title, target, realisasi, color = DEFAULT_COLOR } = data;
 
   return (
-    <div className="flex w-full max-w-xs flex-col items-center justify-center rounded-2xl border border-gray-100 bg-white p-4 font-sans shadow-lg sm:w-56">
+    <div className="flex min-w-0 w-full flex-col items-center justify-center rounded-2xl border border-slate-200/80 bg-white p-3 font-sans shadow-sm sm:p-4">
       {/* Bagian Judul Header */}
       <div className="w-full border-b border-gray-200 pb-2 text-center">
         <div className="text-sm font-bold tracking-wide" style={{ color }}>
@@ -31,9 +31,9 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         className="mt-4 flex items-baseline justify-center font-bold"
         style={{ color }}
       >
-        <span className="text-4xl tracking-tight sm:text-5xl">{realisasi}</span>
-        <span className="mx-1 text-3xl font-semibold sm:text-4xl">/</span>
-        <span className="text-2xl tracking-tight sm:text-3xl">{target}</span>
+        <span className="text-3xl tracking-tight sm:text-4xl">{realisasi}</span>
+        <span className="mx-1 text-2xl font-semibold sm:text-3xl">/</span>
+        <span className="text-xl tracking-tight sm:text-2xl">{target}</span>
       </div>
     </div>
   );

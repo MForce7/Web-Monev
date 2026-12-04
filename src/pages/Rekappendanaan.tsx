@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ReactNode } from "react";
 import type { UserOptions } from "jspdf-autotable";
+import DataLoading from "@components/DataLoading";
+import ModalPortal from "@components/ModalPortal";
 import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
 import Dropdown from "@components/rekapitulasi/Dropdown.tsx";
 import ImportRekapPendanaanModal from "@components/rekapitulasi/ImportRekapPendanaanModal";
@@ -346,6 +348,7 @@ function FormTambahData({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f1f3d]/50 p-4" role="presentation">
       <div
         role="dialog"
@@ -536,6 +539,7 @@ function FormTambahData({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }
 
@@ -1254,9 +1258,11 @@ export default function RekapPendanaanPage() {
       <InstansiBar />
       <div className="p-3 sm:p-6 md:p-8">
         {memuat ? (
-          <div className="rounded-2xl bg-white p-8 text-center text-sm text-slate-500">
-            Memuat rekap pendanaan dari Supabase...
-          </div>
+          <DataLoading
+            label="Memuat rekap pendanaan dari Supabase..."
+            variant="inline"
+            rows={4}
+          />
         ) : galatMuat ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-white p-8 text-center">
             <p role="alert" className="text-sm text-red-600">

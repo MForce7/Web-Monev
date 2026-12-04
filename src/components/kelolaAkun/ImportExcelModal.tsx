@@ -1,6 +1,7 @@
 
 import { useState, type ChangeEvent } from "react";
 
+import ModalPortal from "@components/ModalPortal";
 import TombolGradasi from "@components/importjson/TombolGradasi";
 
 import {
@@ -163,12 +164,13 @@ export function ImportExcelModal({
   // =========================================================
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/50 p-3 sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="judul-import-excel"
-        className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl"
+        className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
         {/* HEADER */}
         <div className="flex items-start justify-between gap-3 border-b border-[#dbe6f7] px-4 py-3 sm:px-6">
@@ -493,5 +495,6 @@ export function ImportExcelModal({
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }

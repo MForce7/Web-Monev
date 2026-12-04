@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ModalPortal from "@components/ModalPortal";
 
 type Mode = "ganti" | "tambah";
 
@@ -87,14 +88,15 @@ export default function ImportDataModal({ open, onClose, onImport }: Props) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !loading) {
-          onClose();
-        }
-      }}
-    >
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/50 backdrop-blur-sm p-4"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !loading) {
+            onClose();
+          }
+        }}
+      >
       <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
           <div>
@@ -276,6 +278,7 @@ export default function ImportDataModal({ open, onClose, onImport }: Props) {
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </ModalPortal>
   );
 }

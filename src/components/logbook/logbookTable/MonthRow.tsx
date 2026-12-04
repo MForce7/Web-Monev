@@ -90,11 +90,11 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
         : { ...p, outputTambahan: (p.outputTambahan ?? []).map((o, idx) => (idx === i - 1 ? { ...o, ...patch } : o)) },
     )
 
-  /** Ganti jenis: status menyesuaikan, keterangan hanya untuk Purwarupa/Model */
+  /** Status admin tetap belum dipilih; status pengguna mengikuti default jenis output. */
   const changeJenis = (i: number, cur: MonthOutput, jenis: string) =>
     setOutputAt(i, {
       jenis,
-      status: defaultStatus(jenis, cur.status),
+      status: isAdmin ? '' : defaultStatus(jenis, cur.status),
       keterangan: hasKeterangan(jenis) ? cur.keterangan ?? '' : '',
     })
 

@@ -1,11 +1,9 @@
 /* ---------- Kelas tabel ---------- */
 export const th = "border-r border-white/25 px-3 py-2 text-center text-[11px] font-bold text-white last:border-r-0";
 export const td =
-  "border-b border-r border-[#dbe6f7] px-3 py-2 text-center text-xs leading-snug text-[#1b3560] [overflow-wrap:break-word]";
+  "border-b border-r border-[#dbe6f7] px-3 py-2 text-center text-xs leading-snug text-[#1b3560] whitespace-normal [overflow-wrap:anywhere]";
 
-// Lebar kolom sticky dibuat responsif lewat variabel CSS (diatur di <section> pada TabelPemantauan.tsx):
-// HP: No 44px + Nama 120px = 164px. Tablet ke atas (md): No 56px + Nama 200px = 256px.
-// Lebar dikunci (width + min + max) supaya posisi kolom Nama tepat di sebelah kolom No dan tidak ada celah.
+// Lebar dan offset kolom sticky mengikuti handle resize pada tabel pemantauan.
 export const kunci1 = "w-[var(--no-w)] min-w-[var(--no-w)] max-w-[var(--no-w)]";
 export const kunci2 = "w-[var(--nama-w)] min-w-[var(--nama-w)] max-w-[var(--nama-w)]";
 export const kunci3 = "w-[var(--judul-w)] min-w-[var(--judul-w)] max-w-[var(--judul-w)]";

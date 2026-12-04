@@ -1,6 +1,7 @@
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { formatDate, type Agenda } from "./calendarbox";
 import { createAgenda, deleteAgenda as deleteAgendaApi, updateAgenda } from "@lib/supabaseAgendaData";
+import ModalPortal from "@components/ModalPortal";
 
 type FormState = {
   name: string;
@@ -486,12 +487,13 @@ export default function CalendarDesc({
       </section>
 
       {showForm && isAdmin && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 p-4"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeForm();
-          }}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/10 p-4"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeForm();
+            }}
+          >
           <form
             onSubmit={handleSave}
             role="dialog"
@@ -599,7 +601,8 @@ export default function CalendarDesc({
               </div>
             </div>
           </form>
-        </div>
+          </div>
+        </ModalPortal>
       )}
     </div>
   );

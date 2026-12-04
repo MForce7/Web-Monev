@@ -100,15 +100,20 @@ function YearSwitcher({
 }) {
   const { year, setYear, years, currentYear, yearsLoading, yearsError } = useYear();
   const light = tone === "panel" || scrolled;
-  const shell = light ? "bg-red-50 ring-red-900/20" : "bg-white/10 ring-white/30";
+  const shell = light ? "bg-brand-red-soft ring-brand-red/20" : "bg-white/10 ring-white/30";
   const status = year < currentYear ? "Arsip" : null;
 
   if (yearsLoading) {
-    return <span className="text-sm opacity-80">Memuat tahun…</span>;
+    return (
+      <span role="status" aria-label="Memuat tahun" className="inline-flex items-center gap-2">
+        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current motion-reduce:animate-none" />
+        <span className="h-3 w-16 animate-pulse rounded-full bg-current/25 motion-reduce:animate-none" />
+      </span>
+    );
   }
 
   if (yearsError) {
-    return <span role="alert" className="text-xs text-red-100">Gagal memuat tahun: {yearsError}</span>;
+    return <span role="alert" className="text-xs text-brand-red-soft">Gagal memuat tahun: {yearsError}</span>;
   }
 
   if (years.length === 0) {
@@ -132,25 +137,42 @@ function YearSwitcher({
       <div
         role="group"
         aria-label="Pilih tahun"
-        className={`inline-flex rounded-full p-0.5 ring-1 ${shell}`}
+        className={`rounded-full p-0.5 ring-1 ${shell}`}
       >
-        {years.map((y) => {
-          const active = y === year;
-          const activeClass = light ? "bg-red-700 text-white" : "bg-white text-red-900";
-          return (
-            <button
-              key={y}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setYear(y)}
-              className={`rounded-full px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 ${
-                active ? activeClass : "hover:opacity-70"
-              }`}
-            >
-              {y}
-            </button>
-          );
-        })}
+        <div
+          className="relative grid"
+          style={{ gridTemplateColumns: `repeat(${years.length}, minmax(0, 1fr))` }}
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute inset-y-0 rounded-full transition-transform duration-300 ease-in-out ${
+              light ? "bg-brand-red" : "bg-white"
+            }`}
+            style={{
+              left: 0,
+              width: `${100 / years.length}%`,
+              transform: `translateX(${years.indexOf(year) * 100}%)`,
+            }}
+          />
+          {years.map((y) => {
+            const active = y === year;
+            return (
+              <button
+                key={y}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setYear(y)}
+                className={`relative z-10 rounded-full px-3 py-1 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${
+                  active
+                    ? light ? "text-white" : "text-brand-red-dark"
+                    : "hover:opacity-70"
+                }`}
+              >
+                {y}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {status && (
@@ -272,7 +294,7 @@ export default function Navbar() {
     navigate("/login", { replace: true });
   };
 
-  const ringClass = scrolled ? "ring-red-900/30" : "ring-white/70";
+  const ringClass = scrolled ? "ring-brand-red-dark/30" : "ring-white/70";
   const avatarBase = `h-8 w-8 rounded-full ring-2 ${ringClass}`;
 
   function renderAvatar() {
@@ -294,7 +316,7 @@ export default function Navbar() {
           to="/login"
           title="Masuk"
           aria-label="Masuk"
-          className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+          className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
         >
           <img src={userPhoto} alt="Masuk" className={`${avatarBase} object-cover`} />
         </Link>
@@ -313,7 +335,7 @@ export default function Navbar() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Menu akun"
-        className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+        className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
       >
         {photoUrl ? (
           <img
@@ -323,7 +345,7 @@ export default function Navbar() {
           />
         ) : (
           <span
-            className={`${avatarBase} flex items-center justify-center bg-red-600 text-xs font-semibold text-white`}
+            className={`${avatarBase} flex items-center justify-center bg-brand-red text-xs font-semibold text-white`}
           >
             {getInitials(displayName)}
           </span>
@@ -336,10 +358,10 @@ export default function Navbar() {
     <nav
       ref={navRef}
       aria-label="Navigasi utama"
-      className={`fixed inset-x-3 top-3 z-50 flex items-center justify-between rounded-xl px-4 py-3 transition-all duration-300 sm:inset-x-4 sm:top-4 sm:px-6 ${
+      className={`fixed inset-x-3 top-3 z-50 flex items-center justify-between rounded-2xl px-4 py-3 transition-all duration-300 sm:inset-x-4 sm:top-4 sm:px-6 ${
         scrolled
-          ? "bg-white text-red-900 shadow-md"
-          : "bg-black/70 text-white backdrop-blur-md"
+          ? "bg-white/90 text-brand-navy shadow-lg ring-1 ring-brand-navy/10 backdrop-blur-xl"
+          : "bg-brand-navy/90 text-white shadow-lg ring-1 ring-white/10 backdrop-blur-xl"
       }`}
     >
       <div className="shrink-0">
@@ -354,7 +376,9 @@ export default function Navbar() {
               to={menu.href}
               className={({ isActive }) =>
                 `transition-colors hover:opacity-80 ${
-                  isActive ? "font-bold" : "font-normal"
+                  isActive
+                    ? `font-bold ${scrolled ? "text-brand-red-dark" : "text-brand-gold"}`
+                    : "font-normal"
                 }`
               }
             >
@@ -380,7 +404,9 @@ export default function Navbar() {
               aria-expanded={adminOpen}
               onClick={() => setAdminOpen((v) => !v)}
               className={`flex items-center gap-1 transition-colors hover:opacity-80 focus-visible:outline-none ${
-                adminAktif ? "font-bold" : "font-normal"
+                adminAktif
+                  ? `font-bold ${scrolled ? "text-brand-red-dark" : "text-brand-gold"}`
+                  : "font-normal"
               }`}
             >
               Admin
@@ -405,8 +431,8 @@ export default function Navbar() {
                     role="menuitem"
                     tabIndex={adminOpen ? 0 : -1}
                     className={({ isActive }) =>
-                      `block px-4 py-2.5 text-sm hover:bg-red-50 focus:bg-red-50 focus:outline-none ${
-                        isActive ? "font-bold text-red-900" : ""
+                      `block px-4 py-2.5 text-sm hover:bg-brand-red-soft focus:bg-brand-red-soft focus:outline-none ${
+                        isActive ? "font-bold text-brand-red-dark" : ""
                       }`
                     }
                   >
@@ -436,8 +462,8 @@ export default function Navbar() {
               setOpen(false);
             }}
             aria-label={`Tahun aktif ${year}, buka menu`}
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium ring-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 lg:hidden ${
-              scrolled ? "bg-red-50 ring-red-900/20" : "bg-white/10 ring-white/30"
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium ring-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red lg:hidden ${
+              scrolled ? "bg-brand-red-soft ring-brand-red/20" : "bg-white/10 ring-white/30"
             }`}
           >
             <CalendarIcon />
@@ -452,10 +478,10 @@ export default function Navbar() {
             <div
               role="menu"
               aria-label="Menu akun"
-              className="absolute right-0 top-full mt-3 w-60 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-white text-gray-800 shadow-xl ring-1 ring-black/5"
+              className="animate-profile-menu absolute right-0 top-full mt-3 w-60 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-white text-gray-800 shadow-xl ring-1 ring-black/5"
             >
               <div className="border-b border-gray-100 px-4 py-3">
-                <p className="truncate text-sm font-semibold text-red-900">{displayName}</p>
+                <p className="truncate text-sm font-semibold text-brand-red-dark">{displayName}</p>
                 {name && <p className="truncate text-xs text-gray-500">{user.email}</p>}
               </div>
 
@@ -463,7 +489,7 @@ export default function Navbar() {
                 to="/profile"
                 role="menuitem"
                 onClick={() => setOpen(false)}
-                className="block px-4 py-3 text-sm hover:bg-red-50 focus:bg-red-50 focus:outline-none"
+                className="block px-4 py-3 text-sm hover:bg-brand-red-soft focus:bg-brand-red-soft focus:outline-none"
               >
                 Buka profil
               </Link>
@@ -473,7 +499,7 @@ export default function Navbar() {
                 role="menuitem"
                 onClick={handleLogout}
                 disabled={signingOut}
-                className="block w-full px-4 py-3 text-left text-sm text-red-700 hover:bg-red-50 focus:bg-red-50 focus:outline-none disabled:opacity-60"
+                className="block w-full px-4 py-3 text-left text-sm text-brand-red-dark hover:bg-brand-red-soft focus:bg-brand-red-soft focus:outline-none disabled:opacity-60"
               >
                 {signingOut ? "Keluar..." : "Keluar"}
               </button>
@@ -490,7 +516,7 @@ export default function Navbar() {
           aria-expanded={mobileOpen}
           aria-controls="mobile-menu"
           aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
-          className="-mr-2 flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 lg:hidden"
+          className="-mr-2 flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red lg:hidden"
         >
           <MenuIcon open={mobileOpen} />
         </button>
@@ -516,8 +542,8 @@ export default function Navbar() {
                   to={menu.href}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
-                    `flex min-h-11 items-center px-5 py-2.5 text-base hover:bg-red-50 focus:bg-red-50 focus:outline-none ${
-                      isActive ? "font-bold text-red-900" : ""
+                    `flex min-h-11 items-center px-5 py-2.5 text-base hover:bg-brand-red-soft focus:bg-brand-red-soft focus:outline-none ${
+                      isActive ? "font-bold text-brand-red-dark" : ""
                     }`
                   }
                 >
@@ -532,8 +558,8 @@ export default function Navbar() {
                   type="button"
                   onClick={() => setMobileAdminOpen((v) => !v)}
                   aria-expanded={mobileAdminOpen}
-                  className={`flex min-h-11 w-full items-center justify-between px-5 py-2.5 text-left text-base hover:bg-red-50 focus:bg-red-50 focus:outline-none ${
-                    adminAktif ? "font-bold text-red-900" : ""
+                  className={`flex min-h-11 w-full items-center justify-between px-5 py-2.5 text-left text-base hover:bg-brand-red-soft focus:bg-brand-red-soft focus:outline-none ${
+                    adminAktif ? "font-bold text-brand-red-dark" : ""
                   }`}
                 >
                   Admin
@@ -548,8 +574,8 @@ export default function Navbar() {
                           to={m.href}
                           onClick={() => setMobileOpen(false)}
                           className={({ isActive }) =>
-                            `flex min-h-11 items-center py-2.5 pl-9 pr-5 text-sm hover:bg-red-50 focus:bg-red-50 focus:outline-none ${
-                              isActive ? "font-bold text-red-900" : ""
+                            `flex min-h-11 items-center py-2.5 pl-9 pr-5 text-sm hover:bg-brand-red-soft focus:bg-brand-red-soft focus:outline-none ${
+                              isActive ? "font-bold text-brand-red-dark" : ""
                             }`
                           }
                         >

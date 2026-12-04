@@ -19,6 +19,8 @@ import { FormPeristModal } from "@components/kelolaAkun/FormPeristModal";
 import { DaftarPerisetTable } from "@components/kelolaAkun/DaftarPerisetTable";
 import { DaftarAdminTable } from "@components/kelolaAkun/DaftarAdminTable";
 import { PengaturanTahunGlobal } from "@components/kelolaAkun/PengaturanTahunGlobal";
+import { StorageUsagePanel } from "@components/kelolaAkun/StorageUsagePanel";
+import DataLoading from "@components/DataLoading";
 import {
   fetchAvailableLogbookYears,
   fetchGlobalLogbookYears,
@@ -290,6 +292,7 @@ function FormbaruKonten() {
         </div>
 
         <div className="grid gap-4 px-3 py-4 sm:gap-5 sm:px-9 sm:py-6">
+          <StorageUsagePanel />
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <h2 className="text-lg font-extrabold sm:text-xl">Kelola akun</h2>
@@ -428,8 +431,8 @@ export default function Formbaru() {
 
   if (guard.status === "memuat") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f2f5fa]">
-        <p className="text-sm text-slate-500">Memeriksa akses…</p>
+      <div className="min-h-screen bg-[#f2f5fa]">
+        <DataLoading label="Memeriksa akses administrator..." />
       </div>
     );
   }
