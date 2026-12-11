@@ -156,7 +156,7 @@ const CONFLICT_FIELDS: ConflictField[] = [
   { key: "progresKeterangan", label: "Keterangan progres" },
   { key: "statusPelaksanaan", label: "Status aktivitas" },
   { key: "kategoriPendanaan", label: "Kategori pendanaan" },
-  { key: "unitPengampuDifa", label: "Unit Pengampu DIFA" },
+  { key: "unitPengampuDifa", label: "Unit Pengampu DIPA" },
   { key: "programSkemaPendanaan", label: "Program / skema pendanaan" },
   { key: "judulKontrak", label: "Judul kontrak" },
   { key: "targetPenerimaan", label: "Target penerimaan" },
@@ -352,7 +352,7 @@ function DetailAktivitasImport({
 
   const informasi = [
     ["Kategori Pendanaan", KATEGORI_PENDANAAN.find((item) => item.value === header.kategoriPendanaan)?.label || header.kategoriPendanaan || "Rupiah Murni"],
-    ["Unit Pengampu DIFA", UNIT_PENGAMPU_DIFA.find((item) => item.value === header.unitPengampuDifa)?.label || header.unitPengampuDifa || "-"],
+    ["Unit Pengampu DIPA", UNIT_PENGAMPU_DIFA.find((item) => item.value === header.unitPengampuDifa)?.label || header.unitPengampuDifa || "-"],
     ["Program / Skema Pendanaan", PROGRAM_SKEMA_PENDANAAN.find((item) => item.value === header.programSkemaPendanaan)?.label || header.programSkemaPendanaan || "-"],
     ["Judul", header.judulAktivitas || "-"],
     ["Tahun Pelaksanaan", String(header.tahunPelaksanaan || "-")],
@@ -1153,7 +1153,7 @@ export default function ImportJson() {
                           type="button"
                           onClick={() => pilihSemuaKonflik("incoming")}
                           disabled={menyimpanDb}
-                          className="rounded-full border border-[#2a5aa8] bg-[#eaf0fa] px-3 py-1.5 text-xs font-bold text-[#1f4e8c] transition hover:bg-[#dbe8fa] disabled:opacity-50"
+                          className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#1f4e8c] transition-colors hover:bg-slate-100 disabled:opacity-50"
                         >
                           Pilih semua Incoming
                         </button>
@@ -1161,7 +1161,7 @@ export default function ImportJson() {
                           type="button"
                           onClick={() => pilihSemuaKonflik("current")}
                           disabled={menyimpanDb}
-                          className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+                          className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#1f4e8c] transition-colors hover:bg-slate-100 disabled:opacity-50"
                         >
                           Pilih semua Current
                         </button>

@@ -5,6 +5,7 @@ type Props = {
   bulan: string | null;
   pusatRiset: string | null;
   data: BarisLogbookRekap[];
+  exportReady: boolean;
 };
 
 export default function CFC(props: Props) {

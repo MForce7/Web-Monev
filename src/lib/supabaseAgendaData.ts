@@ -24,14 +24,26 @@ function toAgenda(row: AgendaRow): Agenda {
 }
 
 export async function fetchAgendas(): Promise<Agenda[]> {
-  const { data, error } = await supabase
-    .from('agendas')
-    .select('id, tanggal, waktu, nama, tempat, zoom_link, deskripsi')
-    .order('tanggal', { ascending: true })
-    .order('waktu', { ascending: true })
+  const pageSize = 50
+  const agendas: Agenda[] = []
 
-  if (error) throw new Error(error.message)
-  return (data ?? []).map(toAgenda)
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('agendas')
+      .select('id, tanggal, waktu, nama, tempat, zoom_link, deskripsi')
+      .order('tanggal', { ascending: true })
+      .order('waktu', { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1)
+
+    if (error) throw new Error(error.message)
+
+    const page = data ?? []
+    agendas.push(...page.map(toAgenda))
+    if (page.length < pageSize) break
+  }
+
+  return agendas
 }
 
 export async function createAgenda(input: Omit<Agenda, 'id'>): Promise<Agenda> {

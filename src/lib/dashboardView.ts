@@ -31,6 +31,16 @@ function toPusatRiset(kategori: Kategori[], d: TriwulanData) {
   };
 }
 
+function toProgramChart(kategori: Kategori[], d: TriwulanData) {
+  return {
+    kategori,
+    items: (["RIIM", "PRIS"] as const).map((program) => ({
+      nama: program,
+      nilai: d.programRealisasi[program],
+    })),
+  };
+}
+
 /* ---------- satu pintu masuk ---------- */
 
 export function buildDashboardView(kategori: Kategori[], d: TriwulanData) {
@@ -38,6 +48,7 @@ export function buildDashboardView(kategori: Kategori[], d: TriwulanData) {
     metrics: toMetrics(d),
     orpaCharts: toOrpaCharts(kategori, d),
     prChart: toPusatRiset(kategori, d),
+    programChart: toProgramChart(kategori, d),
   };
 }
 

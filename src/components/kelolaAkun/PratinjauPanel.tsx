@@ -45,7 +45,7 @@ export function PratinjauPanel({
             ["Status", a.status || "–"],
             ["Kategori pendanaan", pilihanAkhir(a.kategori, a.kategoriLain) || "–"],
             [
-              "Unit Pengampu DIFA",
+              "Unit Pengampu DIPA",
               OPSI_UNIT_PENGAMPU_DIFA.find((u) => u.value === a.unitPengampuDifa)?.label || "–",
             ],
             [

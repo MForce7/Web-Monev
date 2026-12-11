@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import * as XLSX from "@e965/xlsx";
 import { BULAN, KODE_PUSAT } from "./konstanta.ts";
 import type { HasilBaca, Isian, Kolom, Tautan } from "./tipe.ts";
 

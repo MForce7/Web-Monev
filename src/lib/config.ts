@@ -7,7 +7,7 @@ const PUBLIKASI = ['Perencanaan', 'Draf', 'Submitted', 'Under Review', 'Accepted
 // Indikator output Kekayaan Intelektual (KI, Paten, Hak Cipta)
 const KI = ['Perencanaan', 'Draf', 'Submit Intipdaqu', 'Terdaftar DJKI', 'Granted/Diberi']
 
-const STATUS_BY_JENIS: Record<string, string[]> = {
+export const STATUS_BY_JENIS: Record<string, string[]> = {
   Purwarupa: PRODUK, Model: PRODUK, Publikasi: PUBLIKASI, KI, Paten: KI, 'Hak Cipta': KI,
 }
 

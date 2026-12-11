@@ -17,7 +17,7 @@ export const PROGRAM_SKEMA_PER_UNIT_VALID = PROGRAM_SKEMA_PER_UNIT;
 
 // Ubah menjadi true setelah seluruh penyimpanan logbook mendukung idAktivitas.
 export const STORE_MENDUKUNG_ID = false;
-export const PER_HALAMAN = 10;
+export const PER_HALAMAN = 20;
 
 export const OPSI_EXCEL: OpsiExcel = {
   unit: UNIT,
@@ -204,13 +204,29 @@ export async function tambahAktivitasDiDb(perisetId: PerisetTujuan["id"], aktivi
 }
 
 export async function fetchAllAdmins(): Promise<AdminRingkas[]> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, full_name, unit_kerja")
-    .eq("role", "admin")
-    .order("full_name", { ascending: true });
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((r) => ({ id: r.id, nama: r.full_name ?? "", unitKerja: r.unit_kerja ?? undefined }));
+  const pageSize = 50;
+  const admins: AdminRingkas[] = [];
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, full_name, unit_kerja")
+      .eq("role", "admin")
+      .order("full_name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error(error.message);
+
+    const page = data ?? [];
+    admins.push(...page.map((r) => ({
+      id: r.id,
+      nama: r.full_name ?? "",
+      unitKerja: r.unit_kerja ?? undefined,
+    })));
+    if (page.length < pageSize) break;
+  }
+
+  return admins;
 }
 
 export type HasilImportDb = {

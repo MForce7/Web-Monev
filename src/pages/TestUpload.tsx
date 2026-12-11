@@ -5,7 +5,7 @@ import { supabase } from '@lib/supabase'
 // import { uploadSupportFile } from '../lib/uploadSupportFile'
 import type { SupportFile } from '@lib/uploadSupportFile'
 import { openDriveFile } from '@lib/driveApi'
-import { uploadSupportFile, deleteSupportFile } from '@lib/uploadSupportFile'
+import { uploadSupportFile, deleteSupportFile, SUPPORT_FILE_SELECT } from '@lib/uploadSupportFile'
 
 export default function TestUpload() {
   const [session, setSession] = useState<Session | null>(null)
@@ -25,7 +25,7 @@ export default function TestUpload() {
   async function loadFiles(id: string) {
     const { data } = await supabase
       .from('support_files')
-      .select('*')
+      .select(SUPPORT_FILE_SELECT)
       .eq('monthly_report_id', id)
     setFiles((data as SupportFile[]) ?? [])
   }

@@ -25,16 +25,18 @@ export default function BilahEkspor({
   subjudul,
   onPdf,
   onExcel,
+  disabled = false,
 }: {
   judul: string;
   subjudul: string;
   onPdf: () => Promise<void>;
   onExcel: () => Promise<void>;
+  disabled?: boolean;
 }) {
   const [sibuk, setSibuk] = useState<Jenis | null>(null);
 
   const jalankan = async (jenis: Jenis, fn: () => Promise<void>) => {
-    if (sibuk) return;
+    if (sibuk || disabled) return;
     setSibuk(jenis);
     try {
       await fn();
@@ -50,8 +52,8 @@ export default function BilahEkspor({
     <button
       type="button"
       onClick={() => void jalankan(jenis, fn)}
-      disabled={sibuk !== null}
-      title={judulTombol}
+      disabled={sibuk !== null || disabled}
+      title={disabled ? "Menunggu semua data hasil filter selesai dimuat" : judulTombol}
       style={{ background: GRAD_CARD }}
       className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-white shadow-[0_2px_8px_rgba(27,63,120,0.25)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100 sm:gap-2 sm:px-4"
     >

@@ -19,6 +19,8 @@ const adminMenus = [
   { label: "Rekap Pendanaan", href: "/rekappendanaan" },
   { label: "Kelompok Riset", href: "/kelompokriset" },
   { label: "Kelola Akun", href: "/formbaru" },
+  { label: "Editor Aktivitas Massal", href: "/admin/bulk-activity-editor" },
+  { label: "Playground Dropdown Pendanaan", href: "/admin/logbook-playground" },
 ];
 
 function getInitials(name: string): string {
@@ -361,7 +363,7 @@ export default function Navbar() {
       className={`fixed inset-x-3 top-3 z-50 flex items-center justify-between rounded-2xl px-4 py-3 transition-all duration-300 sm:inset-x-4 sm:top-4 sm:px-6 ${
         scrolled
           ? "bg-white/90 text-brand-navy shadow-lg ring-1 ring-brand-navy/10 backdrop-blur-xl"
-          : "bg-brand-navy/90 text-white shadow-lg ring-1 ring-white/10 backdrop-blur-xl"
+          : "bg-[#4D4D4D] text-white shadow-lg ring-1 ring-white/10 backdrop-blur-xl"
       }`}
     >
       <div className="shrink-0">

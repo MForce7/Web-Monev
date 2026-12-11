@@ -1,5 +1,5 @@
 import { STATUS_PELAKSANAAN, clampPercent, type HeaderData, type TargetOutput } from '@/types/monev'
-import { JENIS_OUTPUT } from '@lib/config'
+import { useLogbookDropdownSettings } from '@lib/useLogbookDropdownSettings'
 import { HEADER_INPUT, PercentInput, Row, WRAP } from './shared'
 import { availableJenis, nextFreeJenis } from '@lib/outputOptions'
 
@@ -13,8 +13,10 @@ interface Props {
 }
 
 export default function TargetProgressRows({ data, isEditing, onChange, onOutputChange, onOutputAdd, onOutputRemove }: Props) {
+  const { settings } = useLogbookDropdownSettings()
+  const jenisOutputOptions = settings.targetOutputOptions.map((option) => option.name)
   const outputs = data.targetOutputs
-  const canAdd = nextFreeJenis(JENIS_OUTPUT, outputs) !== null // masih ada jenis yang belum dipilih
+  const canAdd = nextFreeJenis(jenisOutputOptions, outputs) !== null // masih ada jenis yang belum dipilih
 
   return (
     <>
@@ -27,7 +29,7 @@ export default function TargetProgressRows({ data, isEditing, onChange, onOutput
                 <div key={i} className="flex items-center gap-2 min-w-0">
                   <select value={o.jenis} onChange={(e) => onOutputChange(i, { jenis: e.target.value })} className={`flex-1 ${HEADER_INPUT}`}>
                     {/* hanya jenis yang belum dipilih di baris lain (jenis baris ini sendiri tetap ada) */}
-                    {availableJenis(JENIS_OUTPUT, outputs, i).map((j) => (
+                    {availableJenis(jenisOutputOptions, outputs, i).map((j) => (
                       <option key={j} value={j}>{j}</option>
                     ))}
                   </select>

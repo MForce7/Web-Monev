@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { GRAD_CARD } from "@config/Warna.ts";
 import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
 import BilahEkspor from "./BilahEkspor.tsx";
+import Paginasi from "./Paginasi.tsx";
+import TombolPanahGulir from "@components/TombolPanahGulir";
 import { bersihkanNama, teksLink, unduhExcel, unduhPdfTabel, type Grup } from "@lib/eksporTabel.ts";
 import type {
   BarisOutputRekap,
@@ -39,6 +41,7 @@ const GRUP_EKSPOR: Grup = {
 const RATA_TENGAH = [0, 5, 6, 8, 9, 10];
 const LEBAR_PDF = [8, 28, 40, 30, 36, 22, 18, 34, 16, 16, 26]; // mm
 const LEBAR_XLSX = [6, 28, 40, 30, 36, 28, 20, 36, 16, 14, 30]; // karakter
+const UKURAN_HALAMAN = 50;
 
 const barisEkspor = (data: BarisOutputRekap[], denganUrl: boolean) =>
   data.map((d, i) => [
@@ -90,31 +93,23 @@ function Sel({ children, kiri }: { children?: ReactNode; kiri?: boolean }) {
   );
 }
 
-function TombolPanah({ arah, onClick }: { arah: "kiri" | "kanan"; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={arah === "kanan" ? "Geser ke kanan" : "Geser ke kiri"}
-      className={`absolute top-16 z-30 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white text-lg font-bold text-[#2a5aa8] shadow-[0_2px_8px_rgba(27,63,120,0.3)] transition hover:bg-[#eaf0fa] ${
-        arah === "kanan" ? "right-1.5" : "left-1.5"
-      }`}
-    >
-      {arah === "kanan" ? "›" : "‹"}
-    </button>
-  );
-}
-
 /* ---------- Tabel ---------- */
 export default function Tabel2({
   jenis,
   data: semua,
+  exportReady = true,
 }: {
   jenis: JenisOutputRekap;
   data: BarisOutputRekap[];
+  exportReady?: boolean;
 }) {
-  const data = ambilData(semua, jenis);
-  const jumlahBaris = Math.max(data.length, JUMLAH_BARIS_KOSONG); // sisa baris tetap kosong seperti desain
+  const data = useMemo(() => ambilData(semua, jenis), [semua, jenis]);
+  const [halaman, setHalaman] = useState(1);
+  const jumlahHalaman = Math.max(1, Math.ceil(data.length / UKURAN_HALAMAN));
+  const halamanAktif = Math.min(halaman, jumlahHalaman);
+  const awalHalaman = (halamanAktif - 1) * UKURAN_HALAMAN;
+  const dataHalaman = data.slice(awalHalaman, awalHalaman + UKURAN_HALAMAN);
+  const jumlahBaris = Math.max(dataHalaman.length, JUMLAH_BARIS_KOSONG);
 
   const ref = useRef<HTMLDivElement>(null);
   const [bisaKiri, setBisaKiri] = useState(false);
@@ -174,7 +169,13 @@ export default function Tabel2({
   return (
     <section className="w-full min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_6px_18px_rgba(27,63,120,0.14)]">
       {/* Bilah atas: judul + tombol unduh PDF dan Excel */}
-      <BilahEkspor judul={`Rekap output ${jenis}`} subjudul={subjudul} onPdf={unduhPdf} onExcel={unduhXlsx} />
+      <BilahEkspor
+        judul={`Rekap output ${jenis}`}
+        subjudul={subjudul}
+        onPdf={unduhPdf}
+        onExcel={unduhXlsx}
+        disabled={!exportReady}
+      />
 
       {/* Petunjuk: hanya muncul kalau tabel memang bisa digeser */}
       {(bisaKiri || bisaKanan) && (
@@ -209,16 +210,16 @@ export default function Tabel2({
 
             <ul>
               {Array.from({ length: jumlahBaris }).map((_, i) => {
-                const d = data[i];
+                const d = dataHalaman[i];
                 return (
                   <li
-                    key={`${jenis}-${i}`}
+                    key={d?.id ?? `${jenis}-kosong-${i}`}
                     className={`grid min-h-[52px] border-b border-[#dbe6f7] transition-colors last:border-b-0 hover:bg-[#eaf0fa] ${
                       i % 2 === 1 ? "bg-[#f5f8fd]" : "bg-white"
                     }`}
                     style={grid}
                   >
-                    <Sel>{d ? i + 1 : null}</Sel>
+                    <Sel>{d ? awalHalaman + i + 1 : null}</Sel>
                     <Sel kiri>
                       <span className="font-medium">{d?.ketua}</span>
                     </Sel>
@@ -242,16 +243,31 @@ export default function Tabel2({
         {bisaKanan && (
           <>
             <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-6 bg-gradient-to-l from-[#1b3f78]/15 to-transparent" />
-            <TombolPanah arah="kanan" onClick={() => geser(1)} />
+            <TombolPanahGulir
+              arah="kanan"
+              onClick={() => geser(1)}
+              positionClassName="top-16 right-2 z-30 -translate-y-1/2"
+            />
           </>
         )}
         {bisaKiri && (
           <>
             <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-6 bg-gradient-to-r from-[#1b3f78]/15 to-transparent" />
-            <TombolPanah arah="kiri" onClick={() => geser(-1)} />
+            <TombolPanahGulir
+              arah="kiri"
+              onClick={() => geser(-1)}
+              positionClassName="top-16 left-2 z-30 -translate-y-1/2"
+            />
           </>
         )}
       </div>
+      <Paginasi
+        halaman={halamanAktif}
+        ukuranHalaman={UKURAN_HALAMAN}
+        jumlahData={data.length}
+        selesai={exportReady}
+        onChange={setHalaman}
+      />
     </section>
   );
 }

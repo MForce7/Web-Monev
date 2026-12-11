@@ -5,6 +5,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+const PAGE_SIZE = 50;
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -20,13 +21,19 @@ const BULAN = [
 
 const KOLOM_WAJIB = [
   "Uraian Kemajuan Aktivitas",
-  "Kendala Ditemui",
-  "Mitigasi / Rencana Tindak Lanjut",
   "Data Dukung Progres",
   "Jenis Output",
   "Judul Output",
   "Status",
   "Presentase Progress (%)",
+  "Output Data Dukung",
+];
+
+const KOLOM_PENANDA_ISI = [
+  "Uraian Kemajuan Aktivitas",
+  "Data Dukung Progres",
+  "Jenis Output",
+  "Judul Output",
   "Output Data Dukung",
 ];
 
@@ -37,8 +44,6 @@ type SupportFileKategoriRow = { kategori: "aktivitas" | "output" };
 type MonthlyReportRow = {
   bulan: number;
   uraian: string | null;
-  kendala: string | null;
-  mitigasi: string | null;
   output_jenis: string | null;
   output_judul: string | null;
   output_status: string | null;
@@ -62,14 +67,17 @@ function response(data: unknown, status = 200) {
 }
 
 function periksaIsi(isi?: Record<string, unknown>): Sel {
-  if (!isi) return { status: "Kosong", belumSesuai: ["Semua kolom kosong"] };
+  if (!isi) return { status: "Kosong", belumSesuai: ["Belum ada isian utama"] };
 
-  const kosong = KOLOM_WAJIB.filter((k) => {
-    const value = isi[k];
-    return value === undefined || value === null || String(value).trim() === "";
-  });
+  const terisi = (key: string) => {
+    const value = isi[key];
+    return value !== undefined && value !== null && String(value).trim() !== "";
+  };
+  if (!KOLOM_PENANDA_ISI.some(terisi)) {
+    return { status: "Kosong", belumSesuai: ["Belum ada isian utama"] };
+  }
 
-  if (kosong.length === KOLOM_WAJIB.length) return { status: "Kosong", belumSesuai: ["Semua kolom kosong"] };
+  const kosong = KOLOM_WAJIB.filter((key) => !terisi(key));
   if (kosong.length) return { status: "Belum Lengkap", belumSesuai: kosong };
   return { status: "Lengkap", belumSesuai: [] };
 }
@@ -83,8 +91,6 @@ function toIsi(row: MonthlyReportRow | undefined): Record<string, unknown> | und
 
   return {
     "Uraian Kemajuan Aktivitas": row.uraian,
-    "Kendala Ditemui": row.kendala,
-    "Mitigasi / Rencana Tindak Lanjut": row.mitigasi,
     "Data Dukung Progres": adaFile(row.support_files, "aktivitas") ? "ada" : "",
     "Jenis Output": row.output_jenis,
     "Judul Output": row.output_judul,
@@ -146,22 +152,30 @@ Deno.serve(async (req) => {
     }
 
     const year = body.year;
-    const { data, error } = await adminClient
-      .from("activities")
-      .select(`
-        id, nama_ketua, unit_kerja, judul_aktivitas,
-        monthly_reports (
-          bulan, uraian, kendala, mitigasi,
-          output_jenis, output_judul, output_status, output_capaian,
-          support_files ( kategori )
-        )
-      `)
-      .eq("tahun_pelaksanaan", year)
-      .order("nama_ketua", { ascending: true });
+    const rows: ActivityRow[] = [];
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const { data, error } = await adminClient
+        .from("activities")
+        .select(`
+          id, nama_ketua, unit_kerja, judul_aktivitas,
+          monthly_reports (
+            bulan, uraian,
+            output_jenis, output_judul, output_status, output_capaian,
+            support_files ( kategori )
+          )
+        `)
+        .eq("tahun_pelaksanaan", year)
+        .order("nama_ketua", { ascending: true })
+        .order("id", { ascending: true })
+        .range(offset, offset + PAGE_SIZE - 1);
 
-    if (error) throw new Error(error.message);
+      if (error) throw new Error(error.message);
 
-    const rows = (data ?? []) as unknown as ActivityRow[];
+      const page = (data ?? []) as unknown as ActivityRow[];
+      rows.push(...page);
+      if (page.length < PAGE_SIZE) break;
+    }
+
     return response({ success: true, year, data: rows.map(toBarisPantau) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Terjadi kesalahan pada server.";

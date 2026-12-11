@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAdminGuard } from "@lib/useAdminGuard";
 import TombolGradasi from "@components/importjson/TombolGradasi";
 import {
@@ -20,6 +21,7 @@ import { DaftarPerisetTable } from "@components/kelolaAkun/DaftarPerisetTable";
 import { DaftarAdminTable } from "@components/kelolaAkun/DaftarAdminTable";
 import { PengaturanTahunGlobal } from "@components/kelolaAkun/PengaturanTahunGlobal";
 import { StorageUsagePanel } from "@components/kelolaAkun/StorageUsagePanel";
+import { LogbookBackupManager } from "@components/kelolaAkun/LogbookBackupManager";
 import DataLoading from "@components/DataLoading";
 import {
   fetchAvailableLogbookYears,
@@ -33,12 +35,18 @@ import {
   fetchAllAdmins,
   importPerisetDiDb,
   hapusAkunDiDb,
-  type AdminRingkas,
   type ModeForm,
   type TargetHapus,
 } from "@components/kelolaAkun/shared";
+import { useAuth } from "@lib/AuthContext";
+
+const EMPTY_RESEARCHERS: PerisetRingkas[] = [];
+const EMPTY_ADMINS: Awaited<ReturnType<typeof fetchAllAdmins>> = [];
+const EMPTY_YEARS: number[] = [];
 
 function FormbaruKonten() {
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
   const [formMode, setFormMode] = useState<ModeForm | null>(null);
   const [versi, setVersi] = useState(0);
 
@@ -46,81 +54,57 @@ function FormbaruKonten() {
   const [menghapus, setMenghapus] = useState(false);
   const [galatModal, setGalatModal] = useState("");
 
-  const [dbList, setDbList] = useState<PerisetRingkas[]>([]);
-  const [dbMemuat, setDbMemuat] = useState(true);
-  const [dbGalat, setDbGalat] = useState("");
+  const researchersQuery = useQuery({
+    queryKey: ["researchers"],
+    queryFn: fetchAllResearchers,
+    staleTime: 60 * 1000,
+  });
+  const dbList = researchersQuery.data ?? EMPTY_RESEARCHERS;
+  const dbMemuat = researchersQuery.isPending;
+  const dbGalat = researchersQuery.error instanceof Error
+    ? researchersQuery.error.message
+    : "";
 
   const [tab, setTab] = useState<"periset" | "admin">("periset");
   const [showImport, setShowImport] = useState(false);
 
-  const [adminList, setAdminList] = useState<AdminRingkas[]>([]);
-  const [adminMemuat, setAdminMemuat] = useState(true);
-  const [adminGalat, setAdminGalat] = useState("");
+  const adminsQuery = useQuery({
+    queryKey: ["admin-accounts"],
+    queryFn: fetchAllAdmins,
+    staleTime: 60 * 1000,
+  });
+  const adminList = adminsQuery.data ?? EMPTY_ADMINS;
+  const adminMemuat = adminsQuery.isPending;
+  const adminGalat = adminsQuery.error instanceof Error
+    ? adminsQuery.error.message
+    : "";
 
-  const [availableYears, setAvailableYears] = useState<number[]>([]);
-  const [globalYears, setGlobalYears] = useState<number[]>([]);
-  const [yearSettingsLoading, setYearSettingsLoading] = useState(true);
+  const availableYearsQuery = useQuery({
+    queryKey: ["available-logbook-years", session?.user.id],
+    queryFn: fetchAvailableLogbookYears,
+    staleTime: 5 * 60 * 1000,
+  });
+  const globalYearsQuery = useQuery({
+    queryKey: ["global-logbook-years"],
+    queryFn: fetchGlobalLogbookYears,
+    staleTime: 5 * 60 * 1000,
+  });
+  const availableYears = availableYearsQuery.data ?? EMPTY_YEARS;
+  const globalYears = globalYearsQuery.data ?? EMPTY_YEARS;
+  const yearSettingsLoading = availableYearsQuery.isPending || globalYearsQuery.isPending;
   const [yearSettingsSaving, setYearSettingsSaving] = useState(false);
-  const [yearSettingsError, setYearSettingsError] = useState("");
+  const [yearSettingsMessageError, setYearSettingsMessageError] = useState("");
   const [yearSettingsSuccess, setYearSettingsSuccess] = useState("");
-
-  const muatDb = useCallback(async () => {
-    setDbMemuat(true);
-    setDbGalat("");
-    try {
-      setDbList(await fetchAllResearchers());
-    } catch (err) {
-      setDbGalat((err as Error).message);
-    } finally {
-      setDbMemuat(false);
-    }
-
-    try {
-      setAvailableYears(await fetchAvailableLogbookYears());
-    } catch (err) {
-      setYearSettingsError((err as Error).message);
-    }
-  }, []);
-
-  useEffect(() => {
-    void muatDb();
-  }, [muatDb]);
-
-  const muatAdmin = useCallback(async () => {
-    setAdminMemuat(true);
-    setAdminGalat("");
-    try {
-      setAdminList(await fetchAllAdmins());
-    } catch (err) {
-      setAdminGalat((err as Error).message);
-    } finally {
-      setAdminMemuat(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void muatAdmin();
-  }, [muatAdmin]);
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([fetchAvailableLogbookYears(), fetchGlobalLogbookYears()])
-      .then(([years, global]) => {
-        if (cancelled) return;
-        setAvailableYears(years);
-        setGlobalYears(global);
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setYearSettingsError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setYearSettingsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const yearSettingsError =
+    yearSettingsMessageError ||
+    (availableYearsQuery.error instanceof Error ? availableYearsQuery.error.message : "") ||
+    (globalYearsQuery.error instanceof Error ? globalYearsQuery.error.message : "");
+  const muatDb = async () => {
+    await Promise.all([researchersQuery.refetch(), availableYearsQuery.refetch()]);
+  };
+  const muatAdmin = async () => {
+    await adminsQuery.refetch();
+  };
 
   // `versi` sengaja jadi pemicu muat ulang daftar browser setelah menghapus
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,21 +116,22 @@ function FormbaruKonten() {
   const tutupForm = () => setFormMode(null);
 
   const simpanTahunGlobal = async (years: number[]) => {
-    setYearSettingsError("");
+    setYearSettingsMessageError("");
     setYearSettingsSuccess("");
     if (years.length === 0) {
-      setYearSettingsError("Pilih setidaknya satu tahun untuk ditampilkan.");
+      setYearSettingsMessageError("Pilih setidaknya satu tahun untuk ditampilkan.");
       return;
     }
 
     setYearSettingsSaving(true);
     try {
       await saveGlobalLogbookYears(years);
-      setGlobalYears(years);
+      queryClient.setQueryData(["global-logbook-years"], years);
+      await queryClient.invalidateQueries({ queryKey: ["available-logbook-years"] });
       setYearSettingsSuccess("Tahun global diterapkan ke seluruh akun periset.");
       await muatDb();
     } catch (err) {
-      setYearSettingsError((err as Error).message);
+      setYearSettingsMessageError((err as Error).message);
     } finally {
       setYearSettingsSaving(false);
     }
@@ -154,6 +139,13 @@ function FormbaruKonten() {
 
   const simpanTahunPeriset = async (id: string, years: number[] | null) => {
     await saveResearcherLogbookYears(id, years);
+    queryClient.setQueryData<PerisetRingkas[]>(["researchers"], (previous) =>
+      previous?.map((researcher) =>
+        researcher.id === id
+          ? { ...researcher, visibleLogbookYears: years }
+          : researcher,
+      ),
+    );
     await muatDb();
   };
 
@@ -293,6 +285,12 @@ function FormbaruKonten() {
 
         <div className="grid gap-4 px-3 py-4 sm:gap-5 sm:px-9 sm:py-6">
           <StorageUsagePanel />
+          <LogbookBackupManager
+            onDataChanged={() => {
+              setVersi((current) => current + 1);
+              void muatDb();
+            }}
+          />
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <h2 className="text-lg font-extrabold sm:text-xl">Kelola akun</h2>

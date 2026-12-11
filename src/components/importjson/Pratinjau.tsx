@@ -4,6 +4,7 @@ import DaftarLink from "./DaftarLink.tsx";
 import Kosong from "./Kosong.tsx";
 import { GRAD } from "./konstanta.ts";
 import type { Isian } from "./tipe.ts";
+import TombolPanahGulir from "@components/TombolPanahGulir";
 
 const th = "border-r border-white/25 px-3 py-2 text-center text-xs font-bold text-white last:border-r-0";
 const td = "border-b border-r border-[#dbe6f7] px-3 py-2 align-top text-sm text-[#1b3560] last:border-r-0";
@@ -40,17 +41,12 @@ export default function Pratinjau({ grup }: { grup: { pusat: string; items: Isia
   const geser = (arah: 1 | -1) => ref.current?.scrollBy({ left: arah * 420, behavior: "smooth" });
 
   const tombolPanah = (arah: "kiri" | "kanan") => (
-    <button
-      type="button"
+    <TombolPanahGulir
+      arah={arah}
       onClick={() => geser(arah === "kanan" ? 1 : -1)}
-      aria-label={arah === "kanan" ? "Geser ke kanan" : "Geser ke kiri"}
       style={arah === "kiri" ? { left: LEBAR_STICKY + 8 } : undefined}
-      className={`absolute top-10 z-30 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-lg font-bold text-[#2a5aa8] shadow-[0_2px_8px_rgba(27,63,120,0.3)] transition hover:bg-[#eaf0fa] ${
-        arah === "kanan" ? "right-2" : ""
-      }`}
-    >
-      {arah === "kanan" ? "›" : "‹"}
-    </button>
+      positionClassName={`top-10 z-30 -translate-y-1/2 ${arah === "kanan" ? "right-2" : "left-2"}`}
+    />
   );
 
   return (
@@ -63,15 +59,20 @@ export default function Pratinjau({ grup }: { grup: { pusat: string; items: Isia
         <table className="w-full border-separate border-spacing-0 bg-white">
           <thead style={{ background: GRAD }}>
             <tr>
-              <th rowSpan={2} className={`${th} sticky left-0 z-20 border-b bg-[#1b3f78] ${w1}`}>No</th>
-              <th rowSpan={2} className={`${th} sticky left-[48px] z-20 border-b bg-[#1b3f78] text-left ${w2}`}>Nama Ketua Tim</th>
-              <th rowSpan={2} className={`${th} sticky left-[248px] z-20 border-b bg-[#1b3f78] ${w3}`}>Validasi</th>
-              <th rowSpan={2} className={`${th} min-w-[240px] border-b`}>Judul Aktivitas</th>
-              <th rowSpan={2} className={`${th} min-w-[140px] border-b`}>Target Output</th>
-              <th colSpan={6} className={`${th} border-b bg-[#2a5aa8]/60 uppercase`}>Progres Aktivitas / Kegiatan</th>
-              <th colSpan={5} className={`${th} border-b bg-[#2a5aa8]/60 uppercase`}>Progres Capaian Output</th>
+              <th colSpan={5} className={`${th} border-b bg-[#1b3f78] uppercase tracking-wide`}>Identitas Kegiatan</th>
+              <th colSpan={6} className={`${th} border-b bg-[#2a5aa8] uppercase tracking-wide`}>Progres Aktivitas / Kegiatan</th>
+              <th colSpan={5} className={`${th} border-b bg-[#2a5aa8] uppercase tracking-wide`}>Progres Capaian Output</th>
             </tr>
             <tr>
+              {[
+                ["No", `sticky left-0 z-20 bg-[#31558a] ${w1}`],
+                ["Nama Ketua Tim", `sticky left-[48px] z-20 bg-[#31558a] text-left ${w2}`],
+                ["Validasi", `sticky left-[248px] z-20 bg-[#31558a] ${w3}`],
+                ["Judul Aktivitas", "min-w-[240px] bg-white/10"],
+                ["Target Output", "min-w-[140px] bg-white/10"],
+              ].map(([label, kelas]) => (
+                <th key={label} className={`${th} ${kelas} border-b`}>{label}</th>
+              ))}
               {[
                 ["Status Pelaksanaan", "min-w-[120px]"],
                 ["Persentase Progres", "min-w-[110px]"],

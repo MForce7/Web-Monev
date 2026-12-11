@@ -57,8 +57,122 @@ export interface DriveStorageUsage {
   availableBytes: number
 }
 
+export interface DriveBackupManifest {
+  format: 'monev-logbook-backup'
+  version: 1
+  backupId: string
+  name: string
+  years: number[]
+  exportedAt: string
+  partFileIds: string[]
+}
+
+export interface DriveBackupSummary {
+  fileId: string
+  name: string
+  years: number[]
+  exportedAt: string
+  partCount: number
+}
+
+function bytesToBase64(bytes: Uint8Array) {
+  let binary = ''
+  const chunkSize = 0x8000
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize))
+  }
+  return btoa(binary)
+}
+
 export async function fetchDriveStorageUsage() {
   return call<DriveStorageUsage>({ action: 'usage' })
+}
+
+export async function uploadDriveBackupPart(
+  backupId: string,
+  partIndex: number,
+  bytes: Uint8Array,
+) {
+  return call<{ ok: true; fileId: string; bytes: number }>({
+    action: 'backup_upload_part',
+    backupId,
+    partIndex,
+    dataBase64: bytesToBase64(bytes),
+  })
+}
+
+export async function finishDriveBackup(input: {
+  backupId: string
+  name: string
+  years: number[]
+  exportedAt: string
+  partFileIds: string[]
+}) {
+  return call<{ ok: true; fileId: string; name: string; partCount: number }>({
+    action: 'backup_finish',
+    ...input,
+  })
+}
+
+export async function cancelDriveBackup(backupId: string) {
+  await call<{ ok: true; deleted: number }>({ action: 'backup_cancel', backupId })
+}
+
+export async function listDriveBackups() {
+  const result = await call<{ ok: true; backups: DriveBackupSummary[] }>({
+    action: 'backup_list',
+  })
+  return result.backups
+}
+
+export async function fetchDriveBackupManifest(fileId: string) {
+  const result = await call<{ ok: true; manifest: DriveBackupManifest }>({
+    action: 'backup_read_manifest',
+    fileId,
+  })
+  return result.manifest
+}
+
+export async function fetchDriveBackupPart(fileId: string) {
+  const result = await call<{ ok: true; dataBase64: string }>({
+    action: 'backup_read_part',
+    fileId,
+  })
+  return base64ToBlob(result.dataBase64, 'application/gzip')
+}
+
+export async function uploadBackupAttachment(input: {
+  restoreId: string
+  ownerId: string
+  activityId: string
+  bulan: number
+  fileName: string
+  mimeType: string
+  dataBase64: string
+}) {
+  return call<DriveUploadResult>({
+    action: 'backup_attachment',
+    ...input,
+  })
+}
+
+export async function finalizeBackupAttachments(
+  restoreId: string,
+  files: { fileId: string; ownerId: string }[],
+) {
+  return call<{ ok: true; finalized: number }>({
+    action: 'finalize_restore_files',
+    restoreId,
+    files,
+  })
+}
+
+export async function cleanupBackupAttachments(restoreId: string, fileIds: string[]) {
+  return call<{ ok: true; deleted: number }>({
+    action: 'cleanup_restore_files',
+    restoreId,
+    fileIds,
+  })
 }
 
 export async function uploadToDrive(file: File, reportId: string) {

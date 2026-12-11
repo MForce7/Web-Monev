@@ -12,6 +12,7 @@ export type LinkLogbookRekap = { label: string; url: string };
 
 type BarisLaporanRekap = {
   id: string;
+  tahun: number | null;
   pusatRiset: string;
   bulan: string;
   ketua: string;
@@ -41,6 +42,24 @@ export type DataRekapitulasi = {
   output: BarisOutputRekap[];
 };
 
+export type FilterRekapitulasi = {
+  tampilan: "logbook" | "output";
+  menu: string;
+  tahun: number | null;
+  bulan: number[] | null;
+  pusatRiset: string | null;
+};
+
+export type HalamanRekapitulasi = {
+  data: DataRekapitulasi;
+  offsetLanjut: number | undefined;
+};
+
+export type OpsiRekapitulasi = {
+  pusatRiset: string[];
+  tahun: number[];
+};
+
 type SupportFileRow = {
   kategori: "aktivitas" | "output";
   label: string;
@@ -61,6 +80,7 @@ type MonthlyReportOutputRow = {
 
 type MonthlyReportRow = {
   id: string;
+  activity_id: string;
   bulan: number;
   uraian: string | null;
   kendala: string | null;
@@ -77,9 +97,13 @@ type ActivityRow = {
   id: string;
   nama_ketua: string | null;
   unit_kerja: string | null;
+  tahun_pelaksanaan: number | null;
   program_skema_pendanaan: string | null;
   monthly_reports: MonthlyReportRow[] | null;
 };
+
+const UKURAN_BATCH_OPSI = 500;
+const UKURAN_HALAMAN_TABEL = 50;
 
 const BULAN = [
   "Januari",
@@ -170,25 +194,15 @@ function laporanTerisi(row: MonthlyReportRow): boolean {
   );
 }
 
-export async function fetchRekapitulasi(): Promise<DataRekapitulasi> {
-  const { data, error } = await supabase
-    .from("activities")
-    .select(
-      `id, nama_ketua, unit_kerja, program_skema_pendanaan,
-       monthly_reports (
-         id, bulan, uraian, kendala, mitigasi,
-         output_jenis, output_judul, output_status, output_capaian,
-         support_files ( kategori, label, url, storage_path, monthly_report_output_id ),
-         monthly_report_outputs ( id, urutan, jenis, judul, status, capaian, keterangan )
-       )`,
-    )
-    .order("nama_ketua", { ascending: true });
+function ukuranBatchAktivitas(filters: FilterRekapitulasi): number {
+  const jumlahBulan = filters.bulan?.length ?? BULAN.length;
+  return Math.max(5, Math.floor(UKURAN_HALAMAN_TABEL / jumlahBulan));
+}
 
-  if (error) {
-    throw new Error(`Gagal memuat rekapitulasi: ${error.message}`);
-  }
-
-  const activities = (data ?? []) as unknown as ActivityRow[];
+function ubahAktivitasKeRekap(
+  activities: ActivityRow[],
+  filters: FilterRekapitulasi,
+): DataRekapitulasi {
   const hasil: DataRekapitulasi = { logbook: [], output: [] };
 
   for (const activity of activities) {
@@ -220,6 +234,7 @@ export async function fetchRekapitulasi(): Promise<DataRekapitulasi> {
       const outputUtama = outputs[0];
       const baris: BarisLaporanRekap = {
         id: `${activity.id}-${report.bulan}`,
+        tahun: activity.tahun_pelaksanaan,
         pusatRiset: activity.unit_kerja?.trim() ?? "",
         bulan: BULAN[report.bulan - 1],
         ketua: activity.nama_ketua?.trim() ?? "",
@@ -238,12 +253,13 @@ export async function fetchRekapitulasi(): Promise<DataRekapitulasi> {
         },
       };
 
-      if (menu && laporanTerisi(report)) {
+      if (filters.tampilan === "logbook" && menu && laporanTerisi(report)) {
         hasil.logbook.push({ ...baris, menu });
       }
 
       for (const output of outputs) {
         const jenis = jenisOutputRekap(output.jenis);
+        if (filters.tampilan !== "output" || jenis !== filters.menu) continue;
         const dataDukung = tautan(report.support_files, "output", output.id);
         const outputTerisi = Boolean(
           output.judul?.trim() ||
@@ -268,4 +284,79 @@ export async function fetchRekapitulasi(): Promise<DataRekapitulasi> {
   }
 
   return hasil;
+}
+
+export async function fetchRekapitulasiBatch(
+  filters: FilterRekapitulasi,
+  offset: number,
+  signal: AbortSignal,
+): Promise<HalamanRekapitulasi> {
+  const skemaMenu: Partial<Record<MenuLogbookRekap, string>> = {
+    CFC: "SBKU",
+    RIIM: "RIIM",
+    PRIS: "PRIS",
+  };
+  const laporanSelect = `
+    id, nama_ketua, unit_kerja, tahun_pelaksanaan, program_skema_pendanaan,
+    monthly_reports!inner (
+      id, activity_id, bulan, uraian, kendala, mitigasi,
+      output_jenis, output_judul, output_status, output_capaian,
+      support_files ( kategori, label, url, storage_path, monthly_report_output_id ),
+      monthly_report_outputs ( id, urutan, jenis, judul, status, capaian, keterangan )
+    )
+  `;
+  const ukuranBatch = ukuranBatchAktivitas(filters);
+  const query = supabase
+    .from("activities")
+    .select(laporanSelect)
+    .order("nama_ketua", { ascending: true })
+    .order("id", { ascending: true })
+    .range(offset, offset + ukuranBatch - 1);
+
+  if (filters.tahun !== null) query.eq("tahun_pelaksanaan", filters.tahun);
+  if (filters.tampilan === "logbook") {
+    const skema = skemaMenu[filters.menu as MenuLogbookRekap];
+    if (skema) query.eq("program_skema_pendanaan", skema);
+    if (filters.pusatRiset) query.eq("unit_kerja", filters.pusatRiset);
+  }
+  if (filters.bulan?.length) query.in("monthly_reports.bulan", filters.bulan);
+
+  const { data, error } = await query.abortSignal(signal);
+  if (error) throw new Error(`Gagal memuat rekapitulasi: ${error.message}`);
+
+  const activities = (data ?? []) as unknown as ActivityRow[];
+  return {
+    data: ubahAktivitasKeRekap(activities, filters),
+    offsetLanjut: activities.length === ukuranBatch
+      ? offset + ukuranBatch
+      : undefined,
+  };
+}
+
+export async function fetchOpsiRekapitulasi(signal: AbortSignal): Promise<OpsiRekapitulasi> {
+  const pusatRiset = new Set<string>();
+  const tahun = new Set<number>();
+
+  for (let offset = 0; ; offset += UKURAN_BATCH_OPSI) {
+    const { data, error } = await supabase
+      .from("activities")
+      .select("unit_kerja, tahun_pelaksanaan")
+      .order("id", { ascending: true })
+      .range(offset, offset + UKURAN_BATCH_OPSI - 1)
+      .abortSignal(signal);
+
+    if (error) throw new Error(`Gagal memuat opsi filter rekapitulasi: ${error.message}`);
+
+    for (const row of data ?? []) {
+      if (row.unit_kerja?.trim()) pusatRiset.add(row.unit_kerja.trim());
+      if (row.tahun_pelaksanaan !== null) tahun.add(row.tahun_pelaksanaan);
+    }
+
+    if ((data ?? []).length < UKURAN_BATCH_OPSI) break;
+  }
+
+  return {
+    pusatRiset: Array.from(pusatRiset).sort((a, b) => a.localeCompare(b, "id")),
+    tahun: Array.from(tahun).sort((a, b) => b - a),
+  };
 }

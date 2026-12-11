@@ -35,12 +35,15 @@ export function Row({ label, children, last, alignTop }: {
 }
 
 /** Opsi jenis output; nilai lama yang tidak ada di daftar tetap muncul */
-export function JenisOptions({ current }: { current: string }) {
-  const legacy = current !== '' && !(JENIS_OUTPUT as readonly string[]).includes(current)
+export function JenisOptions({ current, options = JENIS_OUTPUT }: {
+  current: string
+  options?: readonly string[]
+}) {
+  const legacy = current !== '' && !options.includes(current)
   return (
     <>
       {legacy && <option value={current}>{current} (lama)</option>}
-      {JENIS_OUTPUT.map((j) => <option key={j} value={j}>{j}</option>)}
+      {options.map((j) => <option key={j} value={j}>{j}</option>)}
     </>
   )
 }

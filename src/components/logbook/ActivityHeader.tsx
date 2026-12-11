@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { HeaderData, TargetOutput } from '@/types/monev'
-import { JENIS_OUTPUT } from '@lib/config'
+import { useLogbookDropdownSettings } from '@lib/useLogbookDropdownSettings'
 import { InfoRows } from './headerInfo'
 import { nextFreeJenis } from '@lib/outputOptions'
 import Safe from './Safe'
@@ -37,6 +37,7 @@ export default function ActivityHeader({
   onMonthlySave,
   isAdmin = false
 }: Props) {
+  const { settings } = useLogbookDropdownSettings()
   const [isEditing, setIsEditing] = useState(false)
   const [saved, setSaved] = useState(initialData)
   const [draft, setDraft] = useState(initialData)
@@ -81,7 +82,7 @@ export default function ActivityHeader({
 
   const addOutput = () => {
     setOutputs((list) => {
-      const next = nextFreeJenis(JENIS_OUTPUT, list)
+      const next = nextFreeJenis(settings.targetOutputOptions.map((option) => option.name), list)
 
       return next
         ? [...list, { jenis: next, jumlah: 1 }]
@@ -278,13 +279,7 @@ export default function ActivityHeader({
         )}
 
         {/* LOG PROGRES BULANAN */}
-        <div className="
-          bg-slate-100/80
-          border border-slate-200
-          rounded-xl sm:rounded-2xl
-          min-w-0
-          p-2 sm:p-4 md:p-5
-        ">
+        <div className="min-w-0">
           {/* LOG PROGRES BULANAN */}
           <div className="w-full min-w-0 mt-0 sm:mt-2">
             <MonthlyLogTable

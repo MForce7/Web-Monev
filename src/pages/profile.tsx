@@ -13,6 +13,7 @@ const APPS_SCRIPT_URL = import.meta.env.VITE_APPS_SCRIPT_URL as string | undefin
 const MAX_ORIGINAL_BYTES = 8 * 1024 * 1024 // batas foto asli sebelum dikecilkan
 const AVATAR_SIZE = 384 // foto dikecilkan jadi persegi 384 x 384 px
 const PROFILE_COLUMNS = 'id, full_name, role, unit_kerja, satuan_kerja, avatar_file_id'
+const PASSWORD_MIN_LENGTH = 8
 
 // Semua gambar di src/assets/foto_profil/ otomatis terdaftar sebagai foto bawaan
 // const STOCK_PHOTOS: string[] = Object.values(
@@ -137,23 +138,21 @@ function errorMessage(err: unknown): string {
 /* ========================================================================== */
 
 const inputClass =
-  'w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 ' +
-  'placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 ' +
-  'focus:ring-teal-600/30 disabled:cursor-not-allowed disabled:bg-stone-100 ' +
-  'disabled:text-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 ' +
-  'dark:placeholder:text-stone-500 dark:disabled:bg-stone-900/50'
+  'w-full rounded-full border border-stone-300 bg-gray-50/50 px-5 py-3 text-base text-stone-800 ' +
+  'placeholder:text-stone-400 transition focus:border-red-600 focus:outline-none focus:ring-2 ' +
+  'focus:ring-red-600/20 disabled:cursor-not-allowed disabled:bg-stone-100 ' +
+  'disabled:text-stone-500 sm:text-sm'
 
 const buttonPrimary =
-  'inline-flex items-center justify-center rounded-lg bg-teal-700 px-4 py-2 text-sm ' +
-  'font-medium text-white transition-colors hover:bg-teal-800 focus-visible:outline-none ' +
-  'focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 ' +
-  'disabled:cursor-not-allowed disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500 ' +
-  'dark:focus-visible:ring-offset-stone-950'
+  'inline-flex items-center justify-center rounded-full bg-[#8b0000] px-5 py-2.5 text-sm ' +
+  'font-medium text-white shadow-sm transition-colors hover:bg-red-800 focus-visible:outline-none ' +
+  'focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 ' +
+  'disabled:cursor-not-allowed disabled:opacity-60'
 
 const buttonQuiet =
-  'rounded-md px-2 py-1 text-sm font-medium text-stone-700 underline-offset-4 ' +
-  'hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ' +
-  'disabled:cursor-not-allowed disabled:opacity-60 dark:text-stone-300'
+  'rounded-full px-3 py-2 text-sm font-medium text-[#8b0000] underline-offset-4 ' +
+  'hover:bg-red-50 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 ' +
+  'disabled:cursor-not-allowed disabled:opacity-60'
 
 function Notice({ notice }: { notice: NoticeState | null }) {
   if (!notice) return null
@@ -248,6 +247,15 @@ function ProfileContent({ user }: { user: User }) {
   const [satuanKerja, setSatuanKerja] = useState('')
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<NoticeState | null>(null)
+
+  // keamanan akun
+  const [newEmail, setNewEmail] = useState('')
+  const [emailSaving, setEmailSaving] = useState(false)
+  const [emailNotice, setEmailNotice] = useState<NoticeState | null>(null)
+  const [passwordSaving, setPasswordSaving] = useState(false)
+  const [passwordNotice, setPasswordNotice] = useState<NoticeState | null>(null)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
 
   // foto
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
@@ -350,6 +358,81 @@ function ProfileContent({ user }: { user: User }) {
     setProfile(data as ProfileRow)
     window.dispatchEvent(new Event(PROFILE_UPDATED_EVENT))
     setNotice({ type: 'ok', text: 'Perubahan tersimpan.' })
+  }
+
+  async function onRequestEmailChange(e: FormEvent) {
+    e.preventDefault()
+    setEmailNotice(null)
+
+    const email = newEmail.trim().toLowerCase()
+    if (!user.email) {
+      setEmailNotice({ type: 'err', text: 'Akun ini tidak memiliki email untuk diverifikasi.' })
+      return
+    }
+    if (email === user.email.toLowerCase()) {
+      setEmailNotice({ type: 'err', text: 'Email baru harus berbeda dari email saat ini.' })
+      return
+    }
+
+    setEmailSaving(true)
+    try {
+      const { error } = await supabase.auth.updateUser(
+        { email },
+        { emailRedirectTo: `${window.location.origin}/profile` },
+      )
+      if (error) {
+        setEmailNotice({ type: 'err', text: 'Permintaan perubahan email gagal: ' + error.message })
+        return
+      }
+
+      setNewEmail('')
+      setEmailNotice({
+        type: 'ok',
+        text: `Permintaan dikirim. Setujui perubahan dari email lama dan konfirmasi alamat baru (${email}); email akun berubah setelah keduanya dikonfirmasi.`,
+      })
+    } catch (err) {
+      setEmailNotice({ type: 'err', text: 'Permintaan perubahan email gagal: ' + errorMessage(err) })
+    } finally {
+      setEmailSaving(false)
+    }
+  }
+
+  async function onUpdatePassword(e: FormEvent) {
+    e.preventDefault()
+    setPasswordNotice(null)
+
+    if (!user.id) {
+      setPasswordNotice({ type: 'err', text: 'Sesi login tidak tersedia. Silakan masuk kembali.' })
+      return
+    }
+    if (newPassword.length < PASSWORD_MIN_LENGTH) {
+      setPasswordNotice({ type: 'err', text: `Password baru minimal ${PASSWORD_MIN_LENGTH} karakter.` })
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordNotice({ type: 'err', text: 'Konfirmasi password baru tidak cocok.' })
+      return
+    }
+
+    setPasswordSaving(true)
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) {
+        setPasswordNotice({ type: 'err', text: 'Permintaan perubahan password gagal: ' + error.message })
+        return
+      }
+
+      setNewPassword('')
+      setConfirmPassword('')
+      setPasswordNotice({
+        type: 'ok',
+        text: 'Password berhasil diperbarui.',
+      })
+    } catch (err) {
+      setPasswordNotice({ type: 'err', text: 'Permintaan perubahan password gagal: ' + errorMessage(err) })
+    } finally {
+      setPasswordSaving(false)
+    }
   }
 
   /* ---- 4. Ganti foto ---- */
@@ -456,15 +539,25 @@ function ProfileContent({ user }: { user: User }) {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 mt-16">
-      <h1 className="text-2xl font-semibold tracking-tight">Profil saya</h1>
-      <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
-        Perbarui foto dan identitas unit kerjamu.
-      </p>
+    <main className="mx-auto mt-16 min-h-[calc(100vh-4rem)] max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+      <header className="mb-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-red">
+          Pengaturan akun
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#8b0000] sm:text-4xl">
+          Profil saya
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-600">
+          Kelola informasi profil dan keamanan akun Anda.
+        </p>
+      </header>
 
-      <div className="mt-8 grid gap-10 sm:grid-cols-[10rem_1fr]">
-        {/* Kolom kiri: foto dan identitas tetap */}
-        <section aria-label="Foto dan akun">
+      <section
+        id="foto-profil"
+        aria-label="Ringkasan akun"
+        className="scroll-mt-24 rounded-2xl border border-red-100 bg-white p-5 shadow-md shadow-red-950/[0.03] sm:p-7"
+      >
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
           <Photo
             src={shownPhoto}
             loading={avatarLoading}
@@ -472,82 +565,199 @@ function ProfileContent({ user }: { user: User }) {
             label={photoLabel}
           />
 
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={onPickPhoto}
-          />
-          <div className="-ml-2 mt-3 flex flex-wrap gap-x-1">
-            <button
-              type="button"
-              className={buttonQuiet}
-              disabled={photoBusy}
-              onClick={() => fileInput.current?.click()}
-            >
-              {photoBusy ? 'Memproses...' : 'Ganti foto'}
-            </button>
-            {hasOwnPhoto && (
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium uppercase tracking-wide text-stone-500">
+              Akun aktif
+            </p>
+            <h2 className="mt-1 truncate text-xl font-semibold text-[#8b0000]">
+              {profile.full_name || 'Nama belum diatur'}
+            </h2>
+            <p className="mt-1 break-all text-sm text-stone-600">{user.email}</p>
+            <span className="mt-3 inline-flex rounded-full bg-brand-red-soft px-3 py-1 text-xs font-semibold text-brand-red-dark">
+              {ROLE_LABEL[profile.role]}
+            </span>
+          </div>
+
+          <div className="sm:max-w-xs sm:text-right">
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={onPickPhoto}
+            />
+            <div className="flex flex-wrap gap-2 sm:justify-end">
               <button
                 type="button"
-                className={buttonQuiet}
+                className={buttonPrimary}
                 disabled={photoBusy}
-                onClick={onRemovePhoto}
+                onClick={() => fileInput.current?.click()}
               >
-                Hapus foto
+                {photoBusy ? 'Memproses...' : hasOwnPhoto ? 'Ganti foto' : 'Unggah foto'}
               </button>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{photoCaption}</p>
-          <div className="mt-2">
-            <Notice notice={photoNotice} />
-          </div>
-
-          <dl className="mt-6 space-y-4 border-t border-stone-200 pt-4 text-sm dark:border-stone-800">
-            <div>
-              <dt className="text-stone-500 dark:text-stone-400">Email</dt>
-              <dd className="break-all font-medium">{user.email}</dd>
+              {hasOwnPhoto && (
+                <button
+                  type="button"
+                  className={buttonQuiet}
+                  disabled={photoBusy}
+                  onClick={onRemovePhoto}
+                >
+                  Hapus
+                </button>
+              )}
             </div>
-            <div>
-              <dt className="text-stone-500 dark:text-stone-400">Peran</dt>
-              <dd className="font-medium">{ROLE_LABEL[profile.role]}</dd>
+            <p className="mt-2 text-xs leading-5 text-stone-500">{photoCaption}</p>
+            <div className="mt-1">
+              <Notice notice={photoNotice} />
             </div>
-          </dl>
-        </section>
-
-        {/* Kolom kanan: data yang bisa diubah */}
-        <form onSubmit={onSave} className="space-y-5" aria-label="Data diri">
-          <TextField
-            id="full_name"
-            label="Nama lengkap"
-            value={fullName}
-            onChange={setFullName}
-            required
-            placeholder="Contoh: Dr. Nama Ketua, M.Si."
-          />
-          <TextField
-            id="unit_kerja"
-            label="Unit kerja"
-            value={unitKerja}
-            onChange={setUnitKerja}
-            placeholder="Contoh: Pusat Riset Teknologi"
-          />
-          <TextField
-            id="satuan_kerja"
-            label="Satuan kerja"
-            value={satuanKerja}
-            onChange={setSatuanKerja}
-            placeholder="Contoh: Direktorat Penelitian"
-          />
-
-          <div className="flex flex-wrap items-center gap-4 border-t border-stone-200 pt-5 dark:border-stone-800">
-            <button type="submit" className={buttonPrimary} disabled={saving}>
-              {saving ? 'Menyimpan...' : 'Simpan perubahan'}
-            </button>
-            <Notice notice={notice} />
           </div>
-        </form>
+        </div>
+      </section>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
+        <nav
+          aria-label="Menu profil"
+          className="sticky top-20 z-10 -mx-4 overflow-x-auto border-y border-red-100 bg-white/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:top-24 lg:mx-0 lg:rounded-xl lg:border lg:bg-white lg:p-3"
+        >
+          <p className="hidden px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-stone-400 lg:block">
+            Menu profil
+          </p>
+          <div className="flex min-w-max gap-1 lg:min-w-0 lg:flex-col">
+            {[
+              { href: '#data-diri', label: 'Data diri' },
+              { href: '#email-akun', label: 'Email akun' },
+              { href: '#password-akun', label: 'Password' },
+              { href: '#foto-profil', label: 'Foto profil' },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-stone-600 transition-colors hover:bg-brand-red-soft hover:text-brand-red-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+        </nav>
+
+        <div className="space-y-5">
+          <section
+            id="data-diri"
+            aria-labelledby="personal-info-heading"
+            className="scroll-mt-36 rounded-2xl border border-red-100 bg-white p-5 shadow-md shadow-red-950/[0.03] sm:p-7"
+          >
+            <div className="mb-6 border-b border-red-100 pb-5">
+              <h2 id="personal-info-heading" className="text-lg font-semibold text-[#8b0000]">
+                Data diri
+              </h2>
+              <p className="mt-1 text-sm text-stone-500">
+                Pastikan informasi identitas dan unit kerja Anda selalu terbaru.
+              </p>
+            </div>
+            <form onSubmit={onSave} className="space-y-5" aria-label="Data diri">
+              <TextField
+                id="full_name"
+                label="Nama lengkap"
+                value={fullName}
+                onChange={setFullName}
+                required
+                placeholder="Contoh: Dr. Nama Ketua, M.Si."
+              />
+              <TextField
+                id="unit_kerja"
+                label="Unit kerja"
+                value={unitKerja}
+                onChange={setUnitKerja}
+                placeholder="Contoh: Pusat Riset Teknologi"
+              />
+              <TextField
+                id="satuan_kerja"
+                label="Satuan kerja"
+                value={satuanKerja}
+                onChange={setSatuanKerja}
+                placeholder="Contoh: Direktorat Penelitian"
+              />
+
+              <div className="flex flex-wrap items-center gap-4 border-t border-red-100 pt-5">
+                <button type="submit" className={buttonPrimary} disabled={saving}>
+                  {saving ? 'Menyimpan...' : 'Simpan perubahan'}
+                </button>
+                <Notice notice={notice} />
+              </div>
+            </form>
+          </section>
+
+          <section
+            id="email-akun"
+            aria-labelledby="change-email-heading"
+            className="scroll-mt-36 rounded-2xl border border-red-100 bg-white p-5 shadow-md shadow-red-950/[0.03] sm:p-7"
+          >
+            <div className="mb-6 border-b border-red-100 pb-5">
+              <h2 id="change-email-heading" className="text-lg font-semibold text-[#8b0000]">
+                Email akun
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-stone-500">
+                Email saat ini: <span className="font-medium text-stone-700">{user.email}</span>.
+                Persetujuan perubahan akan dikirim ke email lama dan email baru.
+              </p>
+            </div>
+            <form onSubmit={onRequestEmailChange} className="space-y-4" aria-label="Ganti email">
+              <div>
+                <label htmlFor="new_email" className="mb-1.5 block text-sm font-medium text-stone-700">
+                  Email baru
+                </label>
+                <input
+                  id="new_email"
+                  type="email"
+                  autoComplete="email"
+                  className={inputClass}
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  required
+                  maxLength={254}
+                  placeholder="nama@contoh.id"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <button type="submit" className={buttonPrimary} disabled={emailSaving}>
+                  {emailSaving ? 'Mengirim...' : 'Kirim permintaan'}
+                </button>
+                <Notice notice={emailNotice} />
+              </div>
+            </form>
+          </section>
+
+          <section
+            id="password-akun"
+            aria-labelledby="change-password-heading"
+            className="scroll-mt-36 rounded-2xl border border-red-100 bg-white p-5 shadow-md shadow-red-950/[0.03] sm:p-7"
+          >
+            <div className="mb-6 border-b border-red-100 pb-5">
+              <h2 id="change-password-heading" className="text-lg font-semibold text-[#8b0000]">
+                Password
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-stone-500">
+                Perubahan password langsung diproses oleh Supabase selama Anda masih masuk. Untuk lupa password, gunakan tautan “Lupa password?” pada halaman masuk.
+              </p>
+            </div>
+            <form onSubmit={onUpdatePassword} className="space-y-4" aria-label="Ganti password">
+              <div>
+                <label htmlFor="new_password" className="mb-1.5 block text-sm font-medium text-stone-700">Password baru</label>
+                <input id="new_password" type="password" autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} required className={inputClass} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="confirm_password" className="mb-1.5 block text-sm font-medium text-stone-700">Konfirmasi password baru</label>
+                <input id="confirm_password" type="password" autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} required className={inputClass} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <button type="submit" className={buttonPrimary} disabled={passwordSaving}>
+                  {passwordSaving ? 'Menyimpan...' : 'Perbarui password'}
+                </button>
+                <Notice notice={passwordNotice} />
+              </div>
+            </form>
+          </section>
+        </div>
       </div>
     </main>
   )

@@ -242,6 +242,7 @@ function GrupDropdown({
             >
               {grup.items.map((item) => {
                 const dipilih = item === active;
+                const label = item === "CFC" ? "SBKU" : item;
                 return (
                   <li key={item} role="none" className="border-t border-white">
                     <button
@@ -263,7 +264,7 @@ function GrupDropdown({
                         e.currentTarget.style.background = dipilih ? w.aktif : "";
                       }}
                     >
-                      {item}
+                      {label}
                     </button>
                   </li>
                 );

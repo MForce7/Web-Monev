@@ -1,10 +1,16 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './AuthContext'
-// import { fetchProfileWithActivities, type ProfileInfo } from './supabaseLogbookData'
+import { useYear } from './YearContext'
 import type { ActivityEntry } from '@/types/monev'
 import type { MonthData } from '@components/logbook/logbookTable/MonthlyLogTable'
 
-import { fetchProfileWithActivities, updateActivityHeaderInDb, type ProfileInfo } from './supabaseLogbookData'
+import {
+  fetchProfileWithActivities,
+  updateActivityHeaderInDb,
+  type ProfileInfo,
+  type ProfileWithActivities,
+} from './supabaseLogbookData'
 import { fetchGlobalLogbookYears } from './supabaseYearSettings'
 
 
@@ -23,62 +29,45 @@ interface LogbookDataValue {
 const LogbookDataContext = createContext<LogbookDataValue | undefined>(undefined)
 
 export function LogbookDataProvider({ children }: { children: ReactNode }) {
-  const { session, sessionLoading } = useAuth()
+  const { session, sessionLoading, role } = useAuth()
+  const { year } = useYear()
   const userId = session?.user.id
 
-  const [profile, setProfile] = useState<ProfileInfo | null>(null)
-  const [activities, setActivities] = useState<ActivityEntry[]>([])
-  const [globalLogbookYears, setGlobalLogbookYears] = useState<number[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [reloadToken, setReloadToken] = useState(0)
-
+  const queryClient = useQueryClient()
   const [headerSaveError, setHeaderSaveError] = useState<string | null>(null)
+  const logbookQueryKey = ['logbook-data', userId, role === 'admin' ? year : null] as const
+  const enabled = Boolean(userId) && !sessionLoading
+  const logbookQuery = useQuery({
+    queryKey: logbookQueryKey,
+    enabled,
+    staleTime: 30 * 1000,
+    queryFn: () => {
+      if (!userId) throw new Error('Sesi pengguna tidak tersedia.')
+      return fetchProfileWithActivities(userId, role === 'admin' ? year : undefined)
+    },
+  })
+  const yearsQuery = useQuery({
+    queryKey: ['global-logbook-years'],
+    enabled,
+    staleTime: 5 * 60 * 1000,
+    queryFn: fetchGlobalLogbookYears,
+  })
+  const profile = logbookQuery.data?.profile ?? null
+  const activities = logbookQuery.data?.activities ?? []
+  const globalLogbookYears = yearsQuery.data ?? []
+  const loading =
+    sessionLoading ||
+    Boolean(userId && (logbookQuery.isPending || yearsQuery.isPending))
+  const error =
+    logbookQuery.error instanceof Error
+      ? logbookQuery.error.message
+      : yearsQuery.error instanceof Error
+        ? yearsQuery.error.message
+        : null
 
-
-  useEffect(() => {
-    if (sessionLoading) return
-
-    if (!userId) {
-      setProfile(null)
-      setActivities([])
-      setGlobalLogbookYears([])
-      setLoading(false)
-      setError(null)
-      return
-    }
-
-    let cancelled = false
-    setLoading(true)
-    setError(null)
-
-    Promise.all([fetchProfileWithActivities(userId), fetchGlobalLogbookYears()])
-      .then(([{ profile, activities }, years]) => {
-        if (cancelled) return
-        setProfile(profile)
-        setActivities(activities)
-        setGlobalLogbookYears(years)
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setError(err.message)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [userId, sessionLoading, reloadToken])
-
-  const refetch = () => setReloadToken((t) => t + 1)
-
-  // const updateActivityHeader = (activityId: string) => (updatedHeader: ActivityEntry['header']) => {
-  //   setActivities((prev) => prev.map((a) => (a.id === activityId ? { ...a, header: updatedHeader } : a)))
-  //   // TODO: tulis balik ke Supabase (update tabel activities + sinkronisasi target_outputs)
-  // }
-
-  
+  const refetch = () => {
+    void Promise.all([logbookQuery.refetch(), yearsQuery.refetch()])
+  }
 
   const updateActivityHeader = (activityId: string) => async (updatedHeader: ActivityEntry['header']) => {
     setHeaderSaveError(null)
@@ -88,14 +77,33 @@ export function LogbookDataProvider({ children }: { children: ReactNode }) {
       setHeaderSaveError((err as Error).message)
       throw err // lempar lagi supaya ActivityHeader tahu save gagal
     }
-    setActivities((prev) => prev.map((a) => (a.id === activityId ? { ...a, header: updatedHeader } : a)))
+    queryClient.setQueryData<ProfileWithActivities>(logbookQueryKey, (current) =>
+      current
+        ? {
+            ...current,
+            activities: current.activities.map((activity) =>
+              activity.id === activityId
+                ? { ...activity, header: updatedHeader }
+                : activity,
+            ),
+          }
+        : current,
+    )
   }
 
-
-
-
   const updateActivityMonthly = (activityId: string) => (updatedMonthly: MonthData[]) => {
-    setActivities((prev) => prev.map((a) => (a.id === activityId ? { ...a, bulanan: updatedMonthly } : a)))
+    queryClient.setQueryData<ProfileWithActivities>(logbookQueryKey, (current) =>
+      current
+        ? {
+            ...current,
+            activities: current.activities.map((activity) =>
+              activity.id === activityId
+                ? { ...activity, bulanan: updatedMonthly }
+                : activity,
+            ),
+          }
+        : current,
+    )
     // TODO: tulis balik ke Supabase (upsert monthly_reports per bulan)
   }
 

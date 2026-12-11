@@ -1,5 +1,5 @@
 
-import * as XLSX from "xlsx";
+import * as XLSX from "@e965/xlsx";
 
 // =========================================================
 // TYPES
@@ -72,7 +72,7 @@ export const KOLOM = {
   keterangan: "Keterangan Progres",
   target: "Target Output",
   kategori: "Kategori Pendanaan",
-  unitPengampuDifa: "Unit Pengampu DIFA",
+  unitPengampuDifa: "Unit Pengampu DIPA",
   programSkema: "Program/Skema Pendanaan",
 } as const;
 
@@ -176,7 +176,7 @@ export function unduhTemplate(opsi: OpsiExcel) {
       "9. Tahun Pelaksanaan harus berupa angka tahun antara 2000 sampai 2100.",
     ],
     [
-      "10. Unit Kerja, Status Pelaksanaan, Jenis Output, Kategori Pendanaan, Unit Pengampu DIFA, dan Program/Skema harus sesuai pilihan yang tersedia di sheet Pilihan.",
+      "10. Unit Kerja, Status Pelaksanaan, Jenis Output, Kategori Pendanaan, Unit Pengampu DIPA, dan Program/Skema harus sesuai pilihan yang tersedia di sheet Pilihan.",
     ],
     [
       `11. Target Output ditulis 'Jenis: jumlah'. Jika lebih dari satu, pisahkan dengan titik koma. Contoh: ${contohTarget}`,
@@ -185,7 +185,7 @@ export function unduhTemplate(opsi: OpsiExcel) {
       "12. Progres diisi angka 0–100. Jika kosong, nilainya 0. Keterangan Progres boleh dikosongkan.",
     ],
     [
-      "13. PNBP hanya boleh menggunakan Unit Pengampu DIFA ORPA. Rupiah Murni dapat menggunakan ORPA atau DFRI.",
+      "13. PNBP hanya boleh menggunakan Unit Pengampu DIPA ORPA. Rupiah Murni dapat menggunakan ORPA atau DFRI.",
     ],
     [
       "14. Program/skema yang diperbolehkan: ORPA = RIIM, PRIS, Hibah; DFRI = SBKU.",
@@ -244,7 +244,7 @@ export function unduhTemplate(opsi: OpsiExcel) {
     ["Status Pelaksanaan", opsi.status],
     ["Jenis Output", opsi.jenisOutput],
     ["Kategori Pendanaan", opsi.kategori],
-    ["Unit Pengampu DIFA", opsi.unitPengampuDifa],
+    ["Unit Pengampu DIPA", opsi.unitPengampuDifa],
     [
       "Program/Skema ORPA",
       opsi.programSkemaPerUnit.ORPA ?? [],
@@ -634,7 +634,7 @@ export async function parseExcelPeriset(
         )
       ) {
         catat(
-          "Unit Pengampu DIFA harus ORPA atau DFRI"
+          "Unit Pengampu DIPA harus ORPA atau DFRI"
         );
       }
 
@@ -647,7 +647,7 @@ export async function parseExcelPeriset(
         unitPengampu !== "ORPA"
       ) {
         catat(
-          "Kategori PNBP hanya boleh menggunakan Unit Pengampu DIFA ORPA"
+          "Kategori PNBP hanya boleh menggunakan Unit Pengampu DIPA ORPA"
         );
       }
 
@@ -665,7 +665,7 @@ export async function parseExcelPeriset(
 
       if (!skema) {
         catat(
-          `Program/Skema '${skemaMentah}' tidak sesuai dengan Unit Pengampu DIFA ${unitPengampu}`
+          `Program/Skema '${skemaMentah}' tidak sesuai dengan Unit Pengampu DIPA ${unitPengampu}`
         );
       }
 

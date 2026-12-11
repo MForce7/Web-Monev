@@ -2,15 +2,16 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "./AuthContext";
 import { fetchAvailableLogbookYears } from "./supabaseYearSettings";
 
 const STORAGE_KEY = "tahun-aktif";
+const EMPTY_YEARS: number[] = [];
 
 function getCurrentYear(): number {
   return new Date().getFullYear();
@@ -42,36 +43,21 @@ type YearContextValue = {
 const YearContext = createContext<YearContextValue | null>(null);
 
 export function YearProvider({ children }: { children: ReactNode }) {
-  const { role } = useAuth();
+  const { role, session } = useAuth();
   const isAdmin = role === "admin";
   const currentYear = getCurrentYear();
-  const [availableYears, setAvailableYears] = useState<number[]>([]);
-  const [yearsLoading, setYearsLoading] = useState(false);
-  const [yearsError, setYearsError] = useState<string | null>(null);
-
   const [chosen, setChosen] = useState<number>(() => readStoredYear() ?? currentYear);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-
-    let cancelled = false;
-    setYearsLoading(true);
-    setYearsError(null);
-    fetchAvailableLogbookYears()
-      .then((result) => {
-        if (!cancelled) setAvailableYears(result);
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setYearsError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setYearsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAdmin]);
+  const yearsQuery = useQuery({
+    queryKey: ["available-logbook-years", session?.user.id],
+    queryFn: fetchAvailableLogbookYears,
+    enabled: isAdmin,
+    staleTime: 5 * 60 * 1000,
+  });
+  const availableYears = yearsQuery.data ?? EMPTY_YEARS;
+  const yearsLoading = isAdmin && yearsQuery.isPending;
+  const yearsError = yearsQuery.error instanceof Error
+    ? yearsQuery.error.message
+    : null;
 
   const years = useMemo(() => (isAdmin ? availableYears : []), [isAdmin, availableYears]);
 

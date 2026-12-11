@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { GRAD_CARD } from "@config/Warna.ts";
 import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
 import BilahEkspor from "./BilahEkspor.tsx";
+import Paginasi from "./Paginasi.tsx";
+import TombolPanahGulir from "@components/TombolPanahGulir";
 import { bersihkanNama, teksLink, unduhExcel, unduhPdfTabel, type Grup } from "@lib/eksporTabel.ts";
 import type {
   BarisLogbookRekap,
@@ -32,6 +34,7 @@ const GRUP_EKSPOR: Grup = {
 const RATA_TENGAH = [0, 2, 6, 7, 9, 10, 11];
 const LEBAR_PDF = [8, 28, 16, 40, 30, 36, 22, 18, 34, 16, 16, 26]; // mm
 const LEBAR_XLSX = [6, 28, 16, 40, 30, 36, 28, 20, 36, 16, 14, 30]; // karakter
+const UKURAN_HALAMAN = 50;
 
 const barisEkspor = (data: BarisLogbookRekap[], denganUrl: boolean) =>
   data.map((d, i) => [
@@ -68,7 +71,9 @@ function ambilData(
   pusatRiset?: string | null,
   bulan?: string | null,
 ): BarisLogbookRekap[] {
-  const bulanDipilih = bulan ? rentangBulan[bulan] ?? [bulan] : null;
+  const bulanDipilih = bulan && !bulan.startsWith("Semua")
+    ? rentangBulan[bulan] ?? [bulan]
+    : null;
 
   return semua
     .filter((baris) => !menu || baris.menu === menu)
@@ -98,27 +103,13 @@ function Td({ children, kiri }: { children?: ReactNode; kiri?: boolean }) {
   return <td className={`${td} ${kiri ? "text-left" : ""}`}>{children}</td>;
 }
 
-function TombolPanah({ arah, onClick }: { arah: "kiri" | "kanan"; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={arah === "kanan" ? "Geser ke kanan" : "Geser ke kiri"}
-      className={`absolute top-16 z-30 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white text-lg font-bold text-[#2a5aa8] shadow-[0_2px_8px_rgba(27,63,120,0.3)] transition hover:bg-[#eaf0fa] ${
-        arah === "kanan" ? "right-1.5" : "left-1.5"
-      }`}
-    >
-      {arah === "kanan" ? "›" : "‹"}
-    </button>
-  );
-}
-
 /* ---------- Tabel ---------- */
 type Props = {
   data: BarisLogbookRekap[];
   menu?: MenuLogbookRekap;
   pusatRiset?: string | null;
   bulan?: string | null; // Januari ... Desember
+  exportReady?: boolean;
 };
 
 export default function Tabel({
@@ -126,9 +117,18 @@ export default function Tabel({
   menu,
   pusatRiset,
   bulan,
+  exportReady = true,
 }: Props) {
-  const data = ambilData(semua, menu, pusatRiset, bulan);
-  const jumlahBaris = Math.max(data.length, JUMLAH_BARIS_KOSONG);
+  const data = useMemo(
+    () => ambilData(semua, menu, pusatRiset, bulan),
+    [semua, menu, pusatRiset, bulan],
+  );
+  const [halaman, setHalaman] = useState(1);
+  const jumlahHalaman = Math.max(1, Math.ceil(data.length / UKURAN_HALAMAN));
+  const halamanAktif = Math.min(halaman, jumlahHalaman);
+  const awalHalaman = (halamanAktif - 1) * UKURAN_HALAMAN;
+  const dataHalaman = data.slice(awalHalaman, awalHalaman + UKURAN_HALAMAN);
+  const jumlahBaris = Math.max(dataHalaman.length, JUMLAH_BARIS_KOSONG);
 
   const ref = useRef<HTMLDivElement>(null);
   const [bisaKiri, setBisaKiri] = useState(false);
@@ -194,7 +194,13 @@ export default function Tabel({
     <div className="w-full min-w-0 rounded-2xl shadow-[0_6px_18px_rgba(27,63,120,0.14)]">
       <div className="isolate w-full overflow-hidden rounded-2xl border border-[#dbe6f7] [clip-path:inset(0_round_1rem)]">
         {/* Bilah atas: judul + tombol unduh PDF dan Excel */}
-        <BilahEkspor judul="Rekap logbook" subjudul={subjudul} onPdf={unduhPdf} onExcel={unduhXlsx} />
+        <BilahEkspor
+          judul="Rekap logbook"
+          subjudul={subjudul}
+          onPdf={unduhPdf}
+          onExcel={unduhXlsx}
+          disabled={!exportReady}
+        />
 
         {/* Petunjuk: hanya muncul kalau tabel memang bisa digeser */}
         {(bisaKiri || bisaKanan) && (
@@ -256,15 +262,15 @@ export default function Tabel({
 
               <tbody>
                 {Array.from({ length: jumlahBaris }).map((_, i) => {
-                  const d = data[i];
+                  const d = dataHalaman[i];
                   return (
                     <tr
-                      key={d ? `${d.bulan}-${i}` : `kosong-${i}`}
+                      key={d ? d.id : `kosong-${i}`}
                       className={`h-[47px] transition-colors hover:bg-[#eaf0fa] [&:last-child>td]:border-b-0 ${
                         i % 2 === 1 ? "bg-[#f5f8fd]" : "bg-white"
                       }`}
                     >
-                      <Td>{d ? i + 1 : null}</Td>
+                      <Td>{d ? awalHalaman + i + 1 : null}</Td>
                       <td className={`${td} bg-inherit text-left font-medium`}>{d?.ketua}</td>
                       <Td>{d?.bulan}</Td>
                       <Td kiri>{d?.aktivitas?.uraian}</Td>
@@ -287,17 +293,32 @@ export default function Tabel({
           {bisaKanan && (
             <>
               <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-6 bg-gradient-to-l from-[#1b3f78]/15 to-transparent" />
-              <TombolPanah arah="kanan" onClick={() => geser(1)} />
+              <TombolPanahGulir
+                arah="kanan"
+                onClick={() => geser(1)}
+                positionClassName="top-16 right-2 z-30 -translate-y-1/2"
+              />
             </>
           )}
           {bisaKiri && (
             <>
               <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-6 bg-gradient-to-r from-[#1b3f78]/15 to-transparent" />
-              <TombolPanah arah="kiri" onClick={() => geser(-1)} />
+              <TombolPanahGulir
+                arah="kiri"
+                onClick={() => geser(-1)}
+                positionClassName="top-16 left-2 z-30 -translate-y-1/2"
+              />
             </>
           )}
         </div>
       </div>
+      <Paginasi
+        halaman={halamanAktif}
+        ukuranHalaman={UKURAN_HALAMAN}
+        jumlahData={data.length}
+        selesai={exportReady}
+        onChange={setHalaman}
+      />
     </div>
   );
 }

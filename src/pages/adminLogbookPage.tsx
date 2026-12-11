@@ -1,32 +1,62 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import ActivityHeader from '@components/logbook/ActivityHeader'
-import { fetchAllResearcherProfiles, type AdminProfileSummary } from '@lib/supabaseAdminData'
+import { fetchAllResearcherProfiles } from '@lib/supabaseAdminData'
 import { fetchProfileWithActivities, updateActivityHeaderInDb } from '@lib/supabaseLogbookData'
 import type { ActivityEntry } from '@/types/monev'
 import type { MonthData } from '@components/logbook/logbookTable/MonthlyLogTable'
 import { useYear } from '@lib/YearContext'
+import { LogbookDropdownSettingsProvider } from '@lib/LogbookDropdownSettingsContext'
 import DataLoading from '@components/DataLoading'
+import LogbookEmptyState from '@components/logbook/LogbookEmptyState'
+
+const EMPTY_PROFILES: Awaited<ReturnType<typeof fetchAllResearcherProfiles>> = []
+const PROFILES_PER_PAGE = 25
 
 export default function AdminLogbookPage() {
+  return (
+    <LogbookDropdownSettingsProvider>
+      <AdminLogbookPageContent />
+    </LogbookDropdownSettingsProvider>
+  )
+}
+
+function AdminLogbookPageContent() {
   const { year } = useYear()
-  const [profiles, setProfiles] = useState<AdminProfileSummary[]>([])
-  const [profilesLoading, setProfilesLoading] = useState(true)
-  const [profilesError, setProfilesError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const profilesQuery = useQuery({
+    queryKey: ['admin-logbook-profiles'],
+    queryFn: fetchAllResearcherProfiles,
+    staleTime: 60 * 1000,
+  })
+  const profiles = profilesQuery.data ?? EMPTY_PROFILES
+  const profilesLoading = profilesQuery.isPending
+  const profilesError = profilesQuery.error instanceof Error
+    ? profilesQuery.error.message
+    : null
 
   const [search, setSearch] = useState('')
   const [unitKerjaFilter, setUnitKerjaFilter] = useState('')
+  const [profilesPage, setProfilesPage] = useState(1)
 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
-  const [activities, setActivities] = useState<ActivityEntry[]>([])
-  const [activitiesLoading, setActivitiesLoading] = useState(false)
-  const [activitiesError, setActivitiesError] = useState<string | null>(null)
-
-  useEffect(() => {
-    fetchAllResearcherProfiles()
-      .then(setProfiles)
-      .catch((err: Error) => setProfilesError(err.message))
-      .finally(() => setProfilesLoading(false))
-  }, [])
+  const logbookSectionRef = useRef<HTMLDivElement>(null)
+  const activitiesQueryKey = ['admin-logbook-activities', selectedUserId, year] as const
+  const activitiesQuery = useQuery({
+    queryKey: activitiesQueryKey,
+    enabled: Boolean(selectedUserId),
+    staleTime: 30 * 1000,
+    queryFn: async () => {
+      if (!selectedUserId) return []
+      const { activities } = await fetchProfileWithActivities(selectedUserId, year)
+      return activities
+    },
+  })
+  const activities = activitiesQuery.data ?? []
+  const activitiesLoading = Boolean(selectedUserId && activitiesQuery.isPending)
+  const activitiesError = activitiesQuery.error instanceof Error
+    ? activitiesQuery.error.message
+    : null
 
   const unitKerjaOptions = useMemo(() => {
     const set = new Set(profiles.map((p) => p.unitKerja).filter(Boolean))
@@ -41,43 +71,41 @@ export default function AdminLogbookPage() {
       return matchSearch && matchUnit
     })
   }, [profiles, search, unitKerjaFilter])
+  const totalProfilesPages = Math.max(1, Math.ceil(filteredProfiles.length / PROFILES_PER_PAGE))
+  const activeProfilesPage = Math.min(profilesPage, totalProfilesPages)
+  const firstProfileIndex = (activeProfilesPage - 1) * PROFILES_PER_PAGE
+  const displayedProfiles = filteredProfiles.slice(
+    firstProfileIndex,
+    firstProfileIndex + PROFILES_PER_PAGE,
+  )
 
   const selectedProfile = profiles.find((p) => p.id === selectedUserId) ?? null
   const activitiesForYear = activities.filter((activity) => activity.header.tahunPelaksanaan === year)
 
   useEffect(() => {
-    if (!selectedUserId) {
-      setActivities([])
-      return
-    }
-
-    let cancelled = false
-    setActivitiesLoading(true)
-    setActivitiesError(null)
-
-    fetchProfileWithActivities(selectedUserId)
-      .then(({ activities }) => {
-        if (!cancelled) setActivities(activities)
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setActivitiesError(err.message)
-      })
-      .finally(() => {
-        if (!cancelled) setActivitiesLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
+    if (!selectedUserId) return
+    logbookSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [selectedUserId])
 
   const updateHeader = (activityId: string) => async (updatedHeader: ActivityEntry['header']) => {
     await updateActivityHeaderInDb(activityId, updatedHeader)
-    setActivities((prev) => prev.map((a) => (a.id === activityId ? { ...a, header: updatedHeader } : a)))
+    queryClient.setQueryData<ActivityEntry[]>(activitiesQueryKey, (previous) =>
+      previous?.map((activity) =>
+        activity.id === activityId
+          ? { ...activity, header: updatedHeader }
+          : activity,
+      ),
+    )
   }
 
   const updateMonthly = (activityId: string) => (updatedMonthly: MonthData[]) => {
-    setActivities((prev) => prev.map((a) => (a.id === activityId ? { ...a, bulanan: updatedMonthly } : a)))
+    queryClient.setQueryData<ActivityEntry[]>(activitiesQueryKey, (previous) =>
+      previous?.map((activity) =>
+        activity.id === activityId
+          ? { ...activity, bulanan: updatedMonthly }
+          : activity,
+      ),
+    )
   }
 
   return (
@@ -96,12 +124,18 @@ export default function AdminLogbookPage() {
           type="text"
           placeholder="Cari nama peneliti..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setProfilesPage(1)
+          }}
           className="w-full min-w-0 rounded-lg border border-brand-border bg-white px-3 py-2.5 text-sm text-brand-navy placeholder:text-brand-muted/70 focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/15 sm:flex-1 sm:py-2"
         />
         <select
           value={unitKerjaFilter}
-          onChange={(e) => setUnitKerjaFilter(e.target.value)}
+          onChange={(e) => {
+            setUnitKerjaFilter(e.target.value)
+            setProfilesPage(1)
+          }}
           className="w-full min-w-0 rounded-lg border border-brand-border bg-white px-3 py-2.5 text-sm text-brand-navy focus:border-brand-red focus:outline-none focus:ring-2 focus:ring-brand-red/15 sm:w-56 sm:py-2 lg:w-64"
         >
           <option value="">Semua Unit Kerja</option>
@@ -127,7 +161,7 @@ export default function AdminLogbookPage() {
                 Tidak ada user yang cocok.
               </div>
             )}
-            {filteredProfiles.map((p) => (
+            {displayedProfiles.map((p) => (
               <div
                 key={p.id}
                 className={`rounded-xl border border-l-4 p-3 transition-colors ${
@@ -179,7 +213,7 @@ export default function AdminLogbookPage() {
                     </td>
                   </tr>
                 )}
-                {filteredProfiles.map((p) => (
+                {displayedProfiles.map((p) => (
                   <tr
                     key={p.id}
                     className={`border-t border-brand-border transition-colors hover:bg-brand-canvas ${
@@ -205,11 +239,39 @@ export default function AdminLogbookPage() {
               </tbody>
             </table>
           </div>
+          {filteredProfiles.length > 0 && (
+            <div className="flex flex-col gap-2 text-xs text-brand-muted sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                Menampilkan {firstProfileIndex + 1}–{Math.min(firstProfileIndex + PROFILES_PER_PAGE, filteredProfiles.length)} dari {filteredProfiles.length} periset
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setProfilesPage((page) => Math.max(1, page - 1))}
+                  disabled={activeProfilesPage <= 1}
+                  className="rounded-full border border-brand-border px-3 py-1 font-semibold text-brand-navy disabled:opacity-40"
+                >
+                  Sebelumnya
+                </button>
+                <span className="font-semibold text-brand-navy">
+                  {activeProfilesPage} / {totalProfilesPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setProfilesPage((page) => Math.min(totalProfilesPages, page + 1))}
+                  disabled={activeProfilesPage >= totalProfilesPages}
+                  className="rounded-full border border-brand-border px-3 py-1 font-semibold text-brand-navy disabled:opacity-40"
+                >
+                  Berikutnya
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
 
       {selectedUserId && (
-        <div className="min-w-0 space-y-5 sm:space-y-6">
+        <div ref={logbookSectionRef} className="min-w-0 scroll-mt-24 space-y-5 sm:space-y-6">
           <div className="flex items-start justify-between gap-3">
             <h2 className="min-w-0 break-words text-base font-bold text-slate-800 sm:text-lg">
               Logbook — {selectedProfile?.fullName || selectedUserId} ({year})
@@ -231,11 +293,17 @@ export default function AdminLogbookPage() {
           )}
 
           {!activitiesLoading && !activitiesError && activities.length === 0 && (
-            <p className="text-sm text-slate-500">User ini belum punya aktivitas.</p>
+            <LogbookEmptyState
+              title="Belum ada aktivitas logbook"
+              description="Aktivitas yang dicatat oleh periset ini akan muncul di sini."
+            />
           )}
 
           {!activitiesLoading && !activitiesError && activities.length > 0 && activitiesForYear.length === 0 && (
-            <p className="text-sm text-slate-500">User ini belum punya aktivitas pada tahun {year}.</p>
+            <LogbookEmptyState
+              title={`Belum ada aktivitas pada tahun ${year}`}
+              description="Periset ini memiliki logbook, tetapi belum ada aktivitas yang tercatat untuk tahun yang sedang dipilih."
+            />
           )}
 
           {activitiesForYear.map((activity) => (

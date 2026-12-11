@@ -5,8 +5,6 @@ import type { Sel } from "./types";
    berupa status + daftar kolom yang belum diisi. Sesuaikan nama kunci dengan data logbook. */
 const KOLOM_WAJIB = [
   "Uraian Kemajuan Aktivitas",
-  "Kendala Ditemui",
-  "Mitigasi / Rencana Tindak Lanjut",
   "Data Dukung Progres",
   "Jenis Output",
   "Judul Output",
@@ -15,13 +13,26 @@ const KOLOM_WAJIB = [
   "Output Data Dukung",
 ];
 
+const KOLOM_PENANDA_ISI = [
+  "Uraian Kemajuan Aktivitas",
+  "Data Dukung Progres",
+  "Jenis Output",
+  "Judul Output",
+  "Output Data Dukung",
+];
+
 export function periksaIsi(isi?: Partial<Record<string, string | number | null>>): Sel {
-  if (!isi) return { status: "Kosong", belumSesuai: ["Semua kolom kosong"] };
-  const kosong = KOLOM_WAJIB.filter((k) => {
-    const v = isi[k];
-    return v === undefined || v === null || String(v).trim() === "";
-  });
-  if (kosong.length === KOLOM_WAJIB.length) return { status: "Kosong", belumSesuai: ["Semua kolom kosong"] };
+  if (!isi) return { status: "Kosong", belumSesuai: ["Belum ada isian utama"] };
+
+  const terisi = (key: string) => {
+    const v = isi[key];
+    return v !== undefined && v !== null && String(v).trim() !== "";
+  };
+  if (!KOLOM_PENANDA_ISI.some(terisi)) {
+    return { status: "Kosong", belumSesuai: ["Belum ada isian utama"] };
+  }
+
+  const kosong = KOLOM_WAJIB.filter((key) => !terisi(key));
   if (kosong.length) return { status: "Belum Lengkap", belumSesuai: kosong };
   return { status: "Lengkap", belumSesuai: [] };
 }

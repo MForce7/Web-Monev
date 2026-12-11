@@ -17,6 +17,9 @@ export interface SupportFile {
   created_at: string
 }
 
+export const SUPPORT_FILE_SELECT =
+  'id, monthly_report_id, kategori, label, url, storage_path, mime_type, bytes, created_at'
+
 interface UploadParams {
   file: File
   reportId: string
@@ -44,7 +47,7 @@ export async function uploadSupportFile({
       mime_type: up.mimeType,
       bytes: up.bytes,
     })
-    .select()
+    .select(SUPPORT_FILE_SELECT)
     .single()
 
   if (error) {
