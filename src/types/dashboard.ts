@@ -15,6 +15,7 @@ export interface TriwulanData {
     nilai: Record<KategoriKey, number>;
     targetVsRealisasi: Partial<Record<KategoriKey, TargetRealisasi>>;
   }[];
+  programRealisasi: Record<"RIIM" | "PRIS", Record<KategoriKey, number>>;
   orpa: {
     chartMax: number;
     komposisi: { kategori: KategoriKey; value: number }[];

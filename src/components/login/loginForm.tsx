@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Field from "./field";
 import Item from "./item";
 import { ArrowLeftIcon, EyeIcon, LockIcon, UserIcon } from "./icons";
@@ -104,9 +104,9 @@ export default function LoginForm({ onSubmit, busy = false, error = "" }: LoginF
               />
               Ingat saya
             </label>
-            <a href="#forgot-password" className={`${linkClass} inline-flex min-h-11 items-center`}>
+            <Link to="/reset-password" className={`${linkClass} inline-flex min-h-11 items-center`}>
               Lupa kata sandi?
-            </a>
+            </Link>
           </div>
         </Item>
 

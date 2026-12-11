@@ -303,7 +303,7 @@ export function AktivitasCard({
           </Field>
 
           <Field
-            label="Unit Pengampu DIFA"
+            label="Unit Pengampu DIPA"
             id={`unit-difa-${a.id}`}
             wajib
             galat={tampilAkt(a.id, "skema")}
@@ -327,7 +327,7 @@ export function AktivitasCard({
               }}
               className={kelasInput(tampilAkt(a.id, "skema"))}
             >
-              <option value="">Pilih unit pengampu DIFA…</option>
+              <option value="">Pilih unit pengampu DIPA…</option>
               {(a.kategori === "PNBP"
                 ? OPSI_UNIT_PENGAMPU_DIFA.filter((u) => u.value === "ORPA")
                 : OPSI_UNIT_PENGAMPU_DIFA
@@ -362,7 +362,7 @@ export function AktivitasCard({
               <option value="">
                 {a.unitPengampuDifa
                   ? "Pilih program/skema…"
-                  : "Pilih unit pengampu DIFA dulu"}
+                  : "Pilih unit pengampu DIPA dulu"}
               </option>
 
               {opsiProgramSkema(a.unitPengampuDifa).map((item) => (

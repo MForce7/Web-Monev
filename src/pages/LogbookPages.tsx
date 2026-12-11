@@ -3,6 +3,7 @@ import { useYear } from '@lib/YearContext'
 import ActivityHeader from '@components/logbook/ActivityHeader'
 import ProfileCard from '@components/logbook/userIdentity'
 import DataLoading from '@components/DataLoading'
+import LogbookEmptyState from '@components/logbook/LogbookEmptyState'
 
 export default function LogbookPage() {
   const { profile, activities, globalLogbookYears, loading, error, updateActivityHeader, updateActivityMonthly } = useLogbookData()
@@ -21,14 +22,6 @@ export default function LogbookPage() {
     return <div className="p-4 sm:p-6 pt-24 text-red-600">Gagal memuat data: {error}</div>
   }
 
-  if (activities.length === 0) {
-    return <div className="p-4 sm:p-6 pt-24 text-slate-500">Belum ada aktivitas.</div>
-  }
-
-  if (visibleActivities.length === 0) {
-    return <div className="p-4 sm:p-6 pt-24 text-slate-500">Tidak ada aktivitas pada tahun yang diizinkan untuk ditampilkan.</div>
-  }
-
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 space-y-6 px-3 pb-8 pt-20 sm:space-y-8 sm:px-6 sm:pt-24">
       <ProfileCard />
@@ -36,16 +29,35 @@ export default function LogbookPage() {
         Logbook Aktivitas — {visibleActivities.length} aktivitas
       </h1>
 
-      {visibleActivities.map((activity) => (
-        <ActivityHeader
-          key={activity.id}
-          activityId={activity.id}
-          initialData={activity.header}
-          onSave={updateActivityHeader(activity.id)}
-          initialMonthlyData={activity.bulanan}
-          onMonthlySave={updateActivityMonthly(activity.id)}
+      {visibleActivities.length === 0 ? (
+        <LogbookEmptyState
+          title={
+            activities.length === 0
+              ? 'Belum ada aktivitas logbook'
+              : profile?.role === 'admin'
+                ? `Belum ada aktivitas pada tahun ${year}`
+                : 'Tidak ada aktivitas pada periode yang tersedia'
+          }
+          description={
+            activities.length === 0
+              ? 'Aktivitas yang Anda catat akan muncul di halaman ini setelah ditambahkan.'
+              : profile?.role === 'admin'
+                ? `Belum ada aktivitas yang tersedia untuk tahun ${year}.`
+                : 'Aktivitas yang tercatat belum termasuk dalam periode logbook yang tersedia untuk akun Anda.'
+          }
         />
-      ))}
+      ) : (
+        visibleActivities.map((activity) => (
+          <ActivityHeader
+            key={activity.id}
+            activityId={activity.id}
+            initialData={activity.header}
+            onSave={updateActivityHeader(activity.id)}
+            initialMonthlyData={activity.bulanan}
+            onMonthlySave={updateActivityMonthly(activity.id)}
+          />
+        ))
+      )}
     </div>
   )
 }

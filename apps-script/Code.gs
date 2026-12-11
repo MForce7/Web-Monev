@@ -4,6 +4,8 @@ const SUPABASE_ANON_KEY = P.getProperty('SUPABASE_ANON_KEY');
 const ROOT_FOLDER_ID = P.getProperty('ROOT_FOLDER_ID');
 
 const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BACKUP_PART_BYTES = 5 * 1024 * 1024;
+const MAX_BACKUP_PARTS = 10000;
 const ALLOWED = {
   'image/jpeg': true,
   'image/png': true,
@@ -156,7 +158,9 @@ function get_(req, user, token) {
   const file = loadMarked_(req.fileId);
   if (!file) return fail_('File tidak ditemukan');
 
-  const isOwner = file.getDescription() === MARK + user.id;
+  const description = String(file.getDescription() || '');
+  const isOwner = description === MARK + user.id ||
+    description.indexOf(MARK + user.id + '|restore|') === 0;
   if (!isOwner && !isAdmin_(token, user.id)) return fail_('Tidak diizinkan');
 
   const blob = file.getBlob();
@@ -171,7 +175,9 @@ function get_(req, user, token) {
 function delete_(req, user) {
   const file = loadMarked_(req.fileId);
   if (!file) return fail_('File tidak ditemukan');
-  if (file.getDescription() !== MARK + user.id) return fail_('Bukan file milikmu');
+  const description = String(file.getDescription() || '');
+  if (description !== MARK + user.id &&
+      description.indexOf(MARK + user.id + '|restore|') !== 0) return fail_('Bukan file milikmu');
   file.setTrashed(true);
   return { ok: true };
 }
@@ -198,6 +204,206 @@ function upload_avatar_(req, user) {
   }
 }
 
+function backupFolder_() {
+  return child_(DriveApp.getFolderById(ROOT_FOLDER_ID), '_logbook_backups');
+}
+
+function backup_upload_part_(req, user, token) {
+  if (!isAdmin_(token, user.id)) return fail_('Hanya admin yang dapat menyimpan backup.');
+  if (!UUID_RE.test(req.backupId || '')) return fail_('ID backup tidak valid');
+
+  const partIndex = Number(req.partIndex);
+  if (!Number.isInteger(partIndex) || partIndex < 0 || partIndex >= MAX_BACKUP_PARTS) {
+    return fail_('Nomor bagian backup tidak valid');
+  }
+
+  const bytes = Utilities.base64Decode(req.dataBase64 || '');
+  if (bytes.length === 0 || bytes.length > MAX_BACKUP_PART_BYTES) {
+    return fail_('Ukuran bagian backup tidak valid (maksimal 5 MB)');
+  }
+
+  const name = req.backupId + '-' + String(partIndex).padStart(5, '0') + '.gzpart';
+  const file = backupFolder_().createFile(
+    Utilities.newBlob(bytes, 'application/gzip', name));
+  file.setDescription(MARK + 'backup-part|' + req.backupId + '|' + partIndex);
+  return { ok: true, fileId: file.getId(), bytes: bytes.length };
+}
+
+function backup_finish_(req, user, token) {
+  if (!isAdmin_(token, user.id)) return fail_('Hanya admin yang dapat menyimpan backup.');
+  if (!UUID_RE.test(req.backupId || '')) return fail_('ID backup tidak valid');
+  if (!Array.isArray(req.years) || req.years.length === 0) return fail_('Pilih minimal satu tahun');
+  if (!Array.isArray(req.partFileIds) || req.partFileIds.length === 0 ||
+      req.partFileIds.length >= MAX_BACKUP_PARTS) return fail_('Bagian backup tidak valid');
+
+  const partFileIds = req.partFileIds.map(function (id, index) {
+    const file = DriveApp.getFileById(String(id));
+    const expected = MARK + 'backup-part|' + req.backupId + '|' + index;
+    if (file.isTrashed() || file.getDescription() !== expected) {
+      throw new Error('Bagian backup ' + (index + 1) + ' tidak ditemukan atau tidak cocok.');
+    }
+    return file.getId();
+  });
+
+  const manifest = {
+    format: 'monev-logbook-backup',
+    version: 1,
+    backupId: req.backupId,
+    name: safeName_(req.name || 'backup-logbook'),
+    years: req.years,
+    exportedAt: req.exportedAt || new Date().toISOString(),
+    partFileIds: partFileIds,
+  };
+  const file = backupFolder_().createFile(
+    Utilities.newBlob(JSON.stringify(manifest), 'application/json', manifest.name + '.monev-backup.json'));
+  file.setDescription(MARK + 'backup-manifest|' + req.backupId);
+  return { ok: true, fileId: file.getId(), name: file.getName(), partCount: partFileIds.length };
+}
+
+function backup_cancel_(req, user, token) {
+  if (!isAdmin_(token, user.id)) return fail_('Hanya admin yang dapat menghapus backup sementara.');
+  if (!UUID_RE.test(req.backupId || '')) return fail_('ID backup tidak valid');
+
+  let deleted = 0;
+  const files = backupFolder_().getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    const description = String(file.getDescription() || '');
+    if (!file.isTrashed() &&
+        (description.indexOf(MARK + 'backup-part|' + req.backupId + '|') === 0 ||
+         description === MARK + 'backup-manifest|' + req.backupId)) {
+      file.setTrashed(true);
+      deleted += 1;
+    }
+  }
+  return { ok: true, deleted: deleted };
+}
+
+function backup_list_(user, token) {
+  if (!isAdmin_(token, user.id)) return fail_('Hanya admin yang dapat melihat backup.');
+  const results = [];
+  const files = backupFolder_().getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    if (file.isTrashed() || String(file.getDescription() || '').indexOf(MARK + 'backup-manifest|') !== 0) continue;
+
+    let manifest;
+    try {
+      manifest = JSON.parse(file.getBlob().getDataAsString());
+    } catch (e) {
+      continue;
+    }
+    if (!manifest || manifest.format !== 'monev-logbook-backup' || manifest.version !== 1) continue;
+    results.push({
+      fileId: file.getId(),
+      name: file.getName(),
+      years: manifest.years,
+      exportedAt: manifest.exportedAt,
+      partCount: Array.isArray(manifest.partFileIds) ? manifest.partFileIds.length : 0,
+    });
+  }
+  results.sort(function (a, b) { return String(b.exportedAt).localeCompare(String(a.exportedAt)); });
+  return { ok: true, backups: results };
+}
+
+function backup_read_manifest_(req, user, token) {
+  if (!isAdmin_(token, user.id)) return fail_('Hanya admin yang dapat membaca backup.');
+  const file = loadMarked_(req.fileId);
+  if (!file || String(file.getDescription() || '').indexOf(MARK + 'backup-manifest|') !== 0) {
+    return fail_('Manifest backup tidak ditemukan');
+  }
+  const manifest = JSON.parse(file.getBlob().getDataAsString());
+  if (manifest.format !== 'monev-logbook-backup' || manifest.version !== 1 ||
+      !Array.isArray(manifest.partFileIds) || manifest.partFileIds.length === 0) {
+    return fail_('Manifest backup tidak valid');
+  }
+  return { ok: true, manifest: manifest };
+}
+
+function backup_read_part_(req, user, token) {
+  if (!isAdmin_(token, user.id)) return fail_('Hanya admin yang dapat membaca backup.');
+  const file = loadMarked_(req.fileId);
+  if (!file || String(file.getDescription() || '').indexOf(MARK + 'backup-part|') !== 0) {
+    return fail_('Bagian backup tidak ditemukan');
+  }
+  return {
+    ok: true,
+    dataBase64: Utilities.base64Encode(file.getBlob().getBytes()),
+  };
+}
+
+function backup_attachment_(req, user, token) {
+  if (!isAdmin_(token, user.id)) return fail_('Hanya admin yang dapat memulihkan lampiran.');
+  if (!UUID_RE.test(req.restoreId || '')) return fail_('ID proses pemulihan tidak valid');
+  if (!UUID_RE.test(req.ownerId || '') || !UUID_RE.test(req.activityId || '')) {
+    return fail_('Identitas pemilik atau aktivitas tidak valid');
+  }
+
+  const bulan = Number(req.bulan);
+  if (!Number.isInteger(bulan) || bulan < 1 || bulan > 12) return fail_('Bulan laporan tidak valid');
+  if (!ALLOWED[req.mimeType]) return fail_('Tipe file lampiran tidak diizinkan');
+
+  const bytes = Utilities.base64Decode(req.dataBase64 || '');
+  if (bytes.length === 0 || bytes.length > MAX_BYTES) {
+    return fail_('Ukuran lampiran tidak valid (maksimal 10 MB)');
+  }
+
+  const root = DriveApp.getFolderById(ROOT_FOLDER_ID);
+  const folder = child_(child_(child_(root, req.ownerId), req.activityId), 'bulan-' + bulan);
+  const name = safeName_(req.fileName);
+  const file = folder.createFile(Utilities.newBlob(bytes, req.mimeType, name));
+  file.setDescription(MARK + 'restore-temp|' + user.id + '|' + req.restoreId + '|' + req.ownerId);
+  return { ok: true, fileId: file.getId(), name: name, mimeType: req.mimeType, bytes: bytes.length };
+}
+
+function finalize_restore_files_(req, user, token) {
+  if (!isAdmin_(token, user.id)) return fail_('Hanya admin yang dapat menyelesaikan pemulihan lampiran.');
+  if (!UUID_RE.test(req.restoreId || '') || !Array.isArray(req.files)) {
+    return fail_('Data finalisasi file pemulihan tidak valid');
+  }
+
+  const finalized = [];
+  req.files.forEach(function (item) {
+    const fileId = item && item.fileId;
+    const ownerId = item && item.ownerId;
+    if (!UUID_RE.test(fileId || '') || !UUID_RE.test(ownerId || '')) {
+      throw new Error('Identitas file pemulihan tidak valid');
+    }
+
+    const file = DriveApp.getFileById(fileId);
+    const expected = MARK + 'restore-temp|' + user.id + '|' + req.restoreId + '|' + ownerId;
+    if (file.isTrashed() || file.getDescription() !== expected) {
+      throw new Error('File pemulihan sementara tidak cocok');
+    }
+    file.setDescription(MARK + ownerId + '|restore|' + req.restoreId);
+    finalized.push(fileId);
+  });
+  return { ok: true, finalized: finalized.length };
+}
+
+function cleanup_restore_files_(req, user, token) {
+  if (!isAdmin_(token, user.id)) return fail_('Hanya admin yang dapat membersihkan file pemulihan.');
+  if (!UUID_RE.test(req.restoreId || '') || !Array.isArray(req.fileIds)) {
+    return fail_('Data pembersihan file pemulihan tidak valid');
+  }
+
+  let deleted = 0;
+  req.fileIds.forEach(function (fileId) {
+    const file = loadMarked_(fileId);
+    if (!file) return;
+    const ownerDescription = String(file.getDescription() || '');
+    const temporaryDescription = ownerDescription.indexOf(
+      MARK + 'restore-temp|' + user.id + '|' + req.restoreId + '|',
+    ) === 0;
+    const finalizedDescription = ownerDescription.indexOf('|restore|' + req.restoreId) > 0;
+    if (temporaryDescription || finalizedDescription) {
+      file.setTrashed(true);
+      deleted += 1;
+    }
+  });
+  return { ok: true, deleted: deleted };
+}
+
 function doGet() {
   return json_({ ok: true, service: 'monev-storage-api' });
 }
@@ -214,6 +420,15 @@ function doPost(e) {
       case 'get': return json_(get_(req, user, req.token));
       case 'delete': return json_(delete_(req, user));
       case 'usage': return json_(storage_usage_(user, req.token));
+      case 'backup_upload_part': return json_(backup_upload_part_(req, user, req.token));
+      case 'backup_finish': return json_(backup_finish_(req, user, req.token));
+      case 'backup_cancel': return json_(backup_cancel_(req, user, req.token));
+      case 'backup_list': return json_(backup_list_(user, req.token));
+      case 'backup_read_manifest': return json_(backup_read_manifest_(req, user, req.token));
+      case 'backup_read_part': return json_(backup_read_part_(req, user, req.token));
+      case 'backup_attachment': return json_(backup_attachment_(req, user, req.token));
+      case 'finalize_restore_files': return json_(finalize_restore_files_(req, user, req.token));
+      case 'cleanup_restore_files': return json_(cleanup_restore_files_(req, user, req.token));
       default: return json_(fail_('Aksi tidak dikenal'));
     }
   } catch (err) {

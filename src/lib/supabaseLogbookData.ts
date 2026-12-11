@@ -93,6 +93,7 @@ interface MonthlyReportOutputRow {
 
 interface MonthlyReportRow {
   id: string
+  activity_id: string
   bulan: number
   uraian: string
   kendala: string
@@ -129,7 +130,6 @@ interface ActivityRow {
   banyak_termin: number
   status_kontrak: string
   target_outputs: TargetOutputRow[] | null
-  monthly_reports: MonthlyReportRow[] | null
 }
 
 interface ProfileRow {
@@ -140,25 +140,29 @@ interface ProfileRow {
   role: string | null
   avatar_file_id: string | null
   visible_logbook_years: number[] | null
-  activities: ActivityRow[] | null
 }
 
-const SELECT_QUERY = `
-  id, full_name, unit_kerja, satuan_kerja, role, avatar_file_id, visible_logbook_years,
-  activities (
-    id, nama_ketua, unit_kerja, satuan_kerja, judul_aktivitas, tahun_pelaksanaan,
-    progres_total, progres_keterangan, status_pelaksanaan,
-    kategori_pendanaan, unit_pengampu_difa, program_skema_pendanaan, judul_kontrak,
-    target_penerimaan, target_penggunaan, banyak_termin, status_kontrak,
-    target_outputs ( jenis, jumlah ),
-    monthly_reports (
-      id, bulan, uraian, kendala, mitigasi,
-      output_jenis, output_judul, output_status, output_capaian,
-      support_files ( kategori, label, url, storage_path, monthly_report_output_id ),
-      monthly_report_outputs ( id, urutan, jenis, judul, status, capaian, keterangan )
-    )
-  )
+const PROFILE_SELECT_QUERY =
+  'id, full_name, unit_kerja, satuan_kerja, role, avatar_file_id, visible_logbook_years'
+
+const ACTIVITY_SELECT_QUERY = `
+  id, nama_ketua, unit_kerja, satuan_kerja, judul_aktivitas, tahun_pelaksanaan,
+  progres_total, progres_keterangan, status_pelaksanaan,
+  kategori_pendanaan, unit_pengampu_difa, program_skema_pendanaan, judul_kontrak,
+  target_penerimaan, target_penggunaan, banyak_termin, status_kontrak,
+  target_outputs ( jenis, jumlah )
 `
+
+const MONTHLY_REPORT_SELECT_QUERY = `
+  id, activity_id, bulan, uraian, kendala, mitigasi,
+  output_jenis, output_judul, output_status, output_capaian,
+  support_files ( kategori, label, url, storage_path, monthly_report_output_id ),
+  monthly_report_outputs ( id, urutan, jenis, judul, status, capaian, keterangan )
+`
+
+const ACTIVITY_ID_BATCH_SIZE = 50
+const DATA_PAGE_SIZE = 50
+const MONTHLY_REPORT_PAGE_SIZE = DATA_PAGE_SIZE
 
 
 /**
@@ -445,7 +449,7 @@ function toMonevMonth(bulanIndex: number, rows: MonthlyReportRow[] | undefined):
   }
 }
 
-function toActivityEntry(row: ActivityRow): ActivityEntry {
+function toActivityEntry(row: ActivityRow, monthlyReports: MonthlyReportRow[]): ActivityEntry {
   const header: HeaderData = {
     namaKetua: row.nama_ketua,
     unitKerja: row.unit_kerja,
@@ -467,7 +471,7 @@ function toActivityEntry(row: ActivityRow): ActivityEntry {
   }
 
   const byBulan = new Map<number, MonthlyReportRow[]>()
-  for (const month of row.monthly_reports ?? []) {
+  for (const month of monthlyReports) {
     byBulan.set(month.bulan, [...(byBulan.get(month.bulan) ?? []), month])
   }
   const bulanan = BULAN_URUT.map((_, idx) => toMonevMonth(idx, byBulan.get(idx + 1)))
@@ -480,28 +484,99 @@ export interface ProfileWithActivities {
   activities: ActivityEntry[]
 }
 
-/** Satu query: ambil profil (identitas periset) + seluruh aktivitas + log bulanan milik satu user. */
-export async function fetchProfileWithActivities(userId: string): Promise<ProfileWithActivities> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select(SELECT_QUERY)
-    .eq('id', userId)
-    .single<ProfileRow>()
+async function fetchMonthlyReportsForActivities(activityIds: string[]): Promise<MonthlyReportRow[]> {
+  const reports: MonthlyReportRow[] = []
 
-  if (error) throw new Error(error.message)
-  if (!data) throw new Error(`Profil dengan id "${userId}" tidak ditemukan`)
+  for (let start = 0; start < activityIds.length; start += ACTIVITY_ID_BATCH_SIZE) {
+    const activityIdBatch = activityIds.slice(start, start + ACTIVITY_ID_BATCH_SIZE)
+
+    for (let offset = 0; ; offset += MONTHLY_REPORT_PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from('monthly_reports')
+        .select(MONTHLY_REPORT_SELECT_QUERY)
+        .in('activity_id', activityIdBatch)
+        .order('id', { ascending: true })
+        .range(offset, offset + MONTHLY_REPORT_PAGE_SIZE - 1)
+
+      if (error) throw new Error(error.message)
+
+      const page = (data ?? []) as unknown as MonthlyReportRow[]
+      reports.push(...page)
+      if (page.length < MONTHLY_REPORT_PAGE_SIZE) break
+    }
+  }
+
+  return reports
+}
+
+async function fetchActivityRows(
+  userId: string,
+  tahunPelaksanaan?: number,
+): Promise<ActivityRow[]> {
+  const activities: ActivityRow[] = []
+
+  for (let offset = 0; ; offset += DATA_PAGE_SIZE) {
+    let query = supabase
+      .from('activities')
+      .select(ACTIVITY_SELECT_QUERY)
+      .eq('owner_id', userId)
+      .order('nama_ketua', { ascending: true })
+      .order('id', { ascending: true })
+
+    if (tahunPelaksanaan !== undefined) {
+      query = query.eq('tahun_pelaksanaan', tahunPelaksanaan)
+    }
+
+    const { data, error } = await query.range(offset, offset + DATA_PAGE_SIZE - 1)
+    if (error) throw new Error(error.message)
+
+    const page = (data ?? []) as unknown as ActivityRow[]
+    activities.push(...page)
+    if (page.length < DATA_PAGE_SIZE) break
+  }
+
+  return activities
+}
+
+/** Loads profile, activity headers, and monthly reports in separate bounded queries. */
+export async function fetchProfileWithActivities(
+  userId: string,
+  tahunPelaksanaan?: number,
+): Promise<ProfileWithActivities> {
+  const [profileResult, activityResult] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select(PROFILE_SELECT_QUERY)
+      .eq('id', userId)
+      .single<ProfileRow>(),
+    fetchActivityRows(userId, tahunPelaksanaan),
+  ])
+
+  if (profileResult.error) throw new Error(profileResult.error.message)
+  if (!profileResult.data) throw new Error(`Profil dengan id "${userId}" tidak ditemukan`)
+  const activityRows = activityResult
+  const monthlyReports = await fetchMonthlyReportsForActivities(activityRows.map((row) => row.id))
+  const reportsByActivity = new Map<string, MonthlyReportRow[]>()
+
+  for (const report of monthlyReports) {
+    const activityReports = reportsByActivity.get(report.activity_id) ?? []
+    activityReports.push(report)
+    reportsByActivity.set(report.activity_id, activityReports)
+  }
 
   return {
     profile: {
-      id: data.id,
-      fullName: data.full_name ?? '',
-      unitKerja: data.unit_kerja ?? '',
-      satuanKerja: data.satuan_kerja ?? '',
-      role: data.role ?? 'researcher',
-      avatarFileId: data.avatar_file_id,
-      visibleLogbookYears: data.visible_logbook_years,
+      id: profileResult.data.id,
+      fullName: profileResult.data.full_name ?? '',
+      unitKerja: profileResult.data.unit_kerja ?? '',
+      satuanKerja: profileResult.data.satuan_kerja ?? '',
+      role: profileResult.data.role ?? 'researcher',
+      avatarFileId: profileResult.data.avatar_file_id,
+      visibleLogbookYears: profileResult.data.visible_logbook_years,
     },
-    activities: (data.activities ?? []).map(toActivityEntry),
+    activities: activityRows.map((row) =>
+      toActivityEntry(row, reportsByActivity.get(row.id) ?? []),
+    ),
   }
 }
 
@@ -510,6 +585,7 @@ export async function fetchProfileWithActivities(userId: string): Promise<Profil
 export interface AktivitasRingkas {
   id: string
   judul: string
+  tahunPelaksanaan: number | null
   status: string
   progres: number
 }
@@ -532,6 +608,7 @@ interface ResearcherRow {
         id: string
         nama_ketua: string | null
         judul_aktivitas: string | null
+        tahun_pelaksanaan: number | null
         status_pelaksanaan: string | null
         progres_total: number | null
       }[]
@@ -544,22 +621,31 @@ interface ResearcherRow {
  * baca data sendiri, daftar ini hanya berisi akun yang sedang login.
  */
 export async function fetchAllResearchers(): Promise<PerisetRingkas[]> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select(
-      `id, full_name, unit_kerja, visible_logbook_years,
-       activities ( id, nama_ketua, judul_aktivitas, status_pelaksanaan, progres_total )`,
-    )
-     .eq('role', 'researcher')   // ⬅️ tambahkan baris ini
-    .order('full_name', { ascending: true })
+  const rows: ResearcherRow[] = []
+  for (let offset = 0; ; offset += DATA_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select(
+        `id, full_name, unit_kerja, visible_logbook_years,
+         activities ( id, nama_ketua, judul_aktivitas, tahun_pelaksanaan, status_pelaksanaan, progres_total )`,
+      )
+      .eq('role', 'researcher')
+      .order('full_name', { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + DATA_PAGE_SIZE - 1)
 
-  if (error) throw new Error(error.message)
+    if (error) throw new Error(error.message)
 
-  const rows = (data ?? []) as unknown as ResearcherRow[]
+    const page = (data ?? []) as unknown as ResearcherRow[]
+    rows.push(...page)
+    if (page.length < DATA_PAGE_SIZE) break
+  }
+
   return rows.map((r) => {
     const aktivitas = (r.activities ?? []).map((a) => ({
       id: a.id,
       judul: a.judul_aktivitas ?? '',
+      tahunPelaksanaan: a.tahun_pelaksanaan,
       status: a.status_pelaksanaan ?? '',
       progres: a.progres_total ?? 0,
     }))

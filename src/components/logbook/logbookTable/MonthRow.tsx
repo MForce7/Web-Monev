@@ -3,6 +3,8 @@ import { clampPercent, emptyMonth, type Attachment, type MonevMonth, type MonthO
 import { AttachmentEditor, AttachmentList } from './Attachments'
 import { defaultStatus, hasKeterangan, JENIS_OUTPUT, statusOptions, statusTone } from '@lib/config'
 import { CELL_INPUT, Dash, JenisOptions, PercentInput } from '@lib/shared'
+import { useLogbookDropdownSettings } from '@lib/useLogbookDropdownSettings'
+import type { LogbookOutputType } from '@lib/logbookDropdownSettings'
 
 /** MonevMonth sudah mendukung status bebas per jenis + keterangan opsional + outputTambahan secara native */
 export type MonthData = MonevMonth
@@ -10,7 +12,7 @@ export type MonthData = MonevMonth
 const TEXT_FIELDS = ['uraian', 'kendala', 'mitigasi'] as const
 
 // Dasar sel. Teks panjang patah di batas kata (break-words), bukan di tengah kata.
-const CELL_BASE = 'p-1.5 border-r border-slate-200 align-top min-w-0'
+const CELL_BASE = 'min-w-0 border-r border-slate-200 p-1 align-top sm:p-1.5'
 const CELL = `${CELL_BASE} whitespace-pre-line break-words`
 
 const BTN = {
@@ -23,20 +25,50 @@ const BTN = {
 
 const blankOutput = (): MonthOutput => ({ ...emptyMonth('').output, status: '', keterangan: '' })
 const outputsOf = (m: MonthData) => [m.output, ...(m.outputTambahan ?? [])]
-const prepareUserOutput = (output: MonthOutput): MonthOutput => {
-  const jenis = output.jenis || JENIS_OUTPUT[0]
+const getOutputType = (outputTypes: LogbookOutputType[], jenis: string) =>
+  outputTypes.find((type) => type.name === jenis)
+
+const defaultStatusFor = (
+  outputTypes: LogbookOutputType[],
+  jenis: string,
+  current: string,
+) => {
+  const configuredType = getOutputType(outputTypes, jenis)
+  if (!configuredType) return defaultStatus(jenis, current)
+  const statuses = configuredType.statuses.map((status) => status.name)
+  return statuses.includes(current) ? current : statuses[0] ?? ''
+}
+
+const optionsForStatus = (
+  outputTypes: LogbookOutputType[],
+  jenis: string,
+  current: string,
+) => {
+  const configuredType = getOutputType(outputTypes, jenis)
+  if (!configuredType) return statusOptions(jenis, current)
+  const statuses = configuredType.statuses.map((status) => status.name)
+  return current && !statuses.includes(current) ? [current, ...statuses] : statuses
+}
+
+const hasOutputDescription = (
+  outputTypes: LogbookOutputType[],
+  jenis: string,
+) => getOutputType(outputTypes, jenis)?.hasKeterangan ?? hasKeterangan(jenis)
+
+const prepareUserOutput = (output: MonthOutput, outputTypes: LogbookOutputType[]): MonthOutput => {
+  const jenis = output.jenis || outputTypes[0]?.name || JENIS_OUTPUT[0]
   return {
     ...output,
     jenis,
     status: !output.status || output.status === 'Belum Mulai'
-      ? defaultStatus(jenis, '')
+      ? defaultStatusFor(outputTypes, jenis, '')
       : output.status,
   }
 }
-const prepareUserMonth = (month: MonthData): MonthData => ({
+const prepareUserMonth = (month: MonthData, outputTypes: LogbookOutputType[]): MonthData => ({
   ...month,
-  output: prepareUserOutput(month.output),
-  outputTambahan: month.outputTambahan?.map(prepareUserOutput),
+  output: prepareUserOutput(month.output, outputTypes),
+  outputTambahan: month.outputTambahan?.map((output) => prepareUserOutput(output, outputTypes)),
 })
 
 /** Teks biasa saat dilihat, input/textarea saat diedit */
@@ -52,14 +84,32 @@ function TextField({ editing, value, onChange, multiline }: {
 const Attach = ({ editing, items, onChange }: { editing: boolean; items: Attachment[]; onChange: (n: Attachment[]) => void }) =>
   editing ? <AttachmentEditor items={items} onChange={onChange} /> : <AttachmentList items={items} />
 
-function ProgressBar({ value }: { value: number }) {
+function ProgressRing({ value }: { value: number }) {
   const pct = clampPercent(value)
+  const circumference = 2 * Math.PI * 15
+
   return (
-    <div className="flex items-center gap-1.5 min-w-0">
-      <div className="h-1.5 flex-1 min-w-0 rounded-full bg-slate-200 overflow-hidden">
-        <div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} />
-      </div>
-      <span className="w-8 shrink-0 text-right font-semibold text-slate-700 text-[11px]">{pct}%</span>
+    <div
+      role="img"
+      aria-label={`Capaian ${pct}%`}
+      className="relative mx-auto h-5 w-5 sm:h-8 sm:w-8"
+    >
+      <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="18" cy="18" r="15" fill="none" stroke="#e2e8f0" strokeWidth="4" />
+        <circle
+          cx="18"
+          cy="18"
+          r="15"
+          fill="none"
+          stroke="#10b981"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={`${(pct / 100) * circumference} ${circumference}`}
+        />
+      </svg>
+      <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-[6px] font-bold leading-none text-slate-700 sm:text-[9px]">
+        {pct}%
+      </span>
     </div>
   )
 }
@@ -72,6 +122,9 @@ interface Props {
 }
 
 export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Props) {
+  const { settings } = useLogbookDropdownSettings()
+  const outputTypes = settings.outputTypes
+  const outputTypeNames = outputTypes.map((type) => type.name)
   const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState(month)
 
@@ -94,8 +147,8 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
   const changeJenis = (i: number, cur: MonthOutput, jenis: string) =>
     setOutputAt(i, {
       jenis,
-      status: isAdmin ? '' : defaultStatus(jenis, cur.status),
-      keterangan: hasKeterangan(jenis) ? cur.keterangan ?? '' : '',
+      status: isAdmin ? '' : defaultStatusFor(outputTypes, jenis, cur.status),
+      keterangan: hasOutputDescription(outputTypes, jenis) ? cur.keterangan ?? '' : '',
     })
 
   const removeOutput = (i: number) =>
@@ -112,13 +165,13 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
 
   /** Tambah baris output; bila belum edit, otomatis masuk mode edit */
   const addOutput = () => {
-    const base = isEditing ? draft : isAdmin ? month : prepareUserMonth(month)
-    const output = isAdmin ? blankOutput() : prepareUserOutput(blankOutput())
+    const base = isEditing ? draft : isAdmin ? month : prepareUserMonth(month, outputTypes)
+    const output = isAdmin ? blankOutput() : prepareUserOutput(blankOutput(), outputTypes)
     setDraft({ ...base, outputTambahan: [...(base.outputTambahan ?? []), output] })
     setIsEditing(true)
   }
 
-  const startEdit = () => { setDraft(isAdmin ? month : prepareUserMonth(month)); setIsEditing(true) }
+  const startEdit = () => { setDraft(isAdmin ? month : prepareUserMonth(month, outputTypes)); setIsEditing(true) }
   const handleSave = () => { onSave(draft); setIsEditing(false) }
   const handleClear = () => window.confirm(`Kosongkan seluruh isian bulan ${month.bulan}?`) && onClear()
 
@@ -133,7 +186,7 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
       {outputs.map((out, i) => {
         const first = i === 0
         const displayStatus = !isAdmin && out.status === 'Belum Mulai'
-          ? defaultStatus(out.jenis, '')
+          ? defaultStatusFor(outputTypes, out.jenis, '')
           : out.status
         const cell = `${CELL} border-b ${i === span - 1 ? 'border-slate-200' : 'border-dashed border-slate-300'}` // antar-output putus-putus
 
@@ -142,7 +195,7 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
             {/* Kolom yang di-merge: hanya di baris pertama */}
             {first && (
               <>
-                <td rowSpan={span} className={`${CELL_BASE} border-b border-slate-200 font-semibold text-slate-800 whitespace-nowrap`}>
+                <td rowSpan={span} className={`${CELL_BASE} border-b border-slate-200 font-semibold text-slate-800`}>
                   {data.bulan}
                 </td>
                 {TEXT_FIELDS.map((k) => (
@@ -171,7 +224,7 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
               {isEditing ? (
                 <select value={out.jenis} onChange={(e) => changeJenis(i, out, e.target.value)} className={CELL_INPUT}>
                   {isAdmin && <option value="">– Pilih –</option>}
-                  <JenisOptions current={out.jenis} />
+                  <JenisOptions current={out.jenis} options={outputTypeNames} />
                 </select>
               ) : (
                 out.jenis || <Dash />
@@ -194,11 +247,11 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
                     className={CELL_INPUT}
                   >
                     {isAdmin && <option value="">– Pilih –</option>}
-                    {statusOptions(out.jenis, out.status)
+                    {optionsForStatus(outputTypes, out.jenis, out.status)
                       .filter((status) => isAdmin || status !== 'Belum Mulai')
                       .map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
-                  {hasKeterangan(out.jenis) && (
+                  {hasOutputDescription(outputTypes, out.jenis) && (
                     <textarea rows={2} value={out.keterangan ?? ''} onChange={(e) => setOutputAt(i, { keterangan: e.target.value })} placeholder="Keterangan" className={CELL_INPUT} />
                   )}
                 </div>
@@ -207,7 +260,7 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
                   <span className={`inline-block max-w-full px-2 py-0.5 rounded-full border text-[10px] font-medium leading-snug break-words ${statusTone(displayStatus)}`}>
                     {displayStatus || <Dash />}
                   </span>
-                  {hasKeterangan(out.jenis) && out.keterangan && (
+                  {hasOutputDescription(outputTypes, out.jenis) && out.keterangan && (
                     <p className="mt-1 text-[10px] text-slate-500 whitespace-pre-line break-words">{out.keterangan}</p>
                   )}
                 </>
@@ -217,14 +270,14 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
             </td>
 
             {/* Capaian */}
-            <td className={cell}>
+            <td className={`${cell} align-middle`}>
               {isEditing ? (
                 <div className="flex items-center gap-1 min-w-0">
                   <PercentInput value={out.capaian} onChange={(capaian) => setOutputAt(i, { capaian })} className={`${CELL_INPUT} text-center font-bold text-emerald-600`} />
                   <span className="font-bold text-slate-600 shrink-0">%</span>
                 </div>
               ) : (
-                <ProgressBar value={out.capaian} />
+                <ProgressRing value={out.capaian} />
               )}
             </td>
 

@@ -1,11 +1,13 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ReactNode } from "react";
 import type { UserOptions } from "jspdf-autotable";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import DataLoading from "@components/DataLoading";
 import ModalPortal from "@components/ModalPortal";
 import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
 import Dropdown from "@components/rekapitulasi/Dropdown.tsx";
 import ImportRekapPendanaanModal from "@components/rekapitulasi/ImportRekapPendanaanModal";
+import TombolPanahGulir from "@components/TombolPanahGulir";
 import { parseFileRekapPendanaan } from "@lib/excelRekapPendanaan";
 import {
   ambilRekapPendanaan,
@@ -239,34 +241,6 @@ function GayaDropdown() {
         padding-right: 2.25rem !important;
       }
     `}</style>
-  );
-}
-
-/** Panah bulat kecil untuk menggeser tabel ke kiri / kanan */
-function PanahGulir({ arah, onClick }: { arah: "kiri" | "kanan"; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={arah === "kanan" ? "Geser tabel ke kanan" : "Geser tabel ke kiri"}
-      title={arah === "kanan" ? "Geser ke kanan" : "Geser ke kiri"}
-      className={`absolute top-[10px] z-20 flex h-7 w-7 items-center justify-center rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.3)] transition hover:scale-110 ${
-        arah === "kanan" ? "right-2" : "left-2"
-      }`}
-    >
-      <svg
-        viewBox="0 0 12 12"
-        className="h-3.5 w-3.5"
-        fill="none"
-        stroke="#1f468c"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {arah === "kanan" ? <path d="M4.5 2.5l3.5 3.5-3.5 3.5" /> : <path d="M7.5 2.5L4 6l3.5 3.5" />}
-      </svg>
-    </button>
   );
 }
 
@@ -932,8 +906,20 @@ function RekapPendanaanTable({ initialRows, onSave }: Props) {
           className={`pointer-events-none absolute inset-y-0 right-0 z-10 w-8 rounded-br-3xl transition-opacity duration-200 ${bisaKanan ? "opacity-100" : "opacity-0"}`}
           style={{ background: "linear-gradient(to left, rgba(27,53,96,0.28), rgba(27,53,96,0))" }}
         />
-        {bisaKiri && <PanahGulir arah="kiri" onClick={() => geser(-1)} />}
-        {bisaKanan && <PanahGulir arah="kanan" onClick={() => geser(1)} />}
+        {bisaKiri && (
+          <TombolPanahGulir
+            arah="kiri"
+            onClick={() => geser(-1)}
+            positionClassName="top-[10px] left-2 z-20"
+          />
+        )}
+        {bisaKanan && (
+          <TombolPanahGulir
+            arah="kanan"
+            onClick={() => geser(1)}
+            positionClassName="top-[10px] right-2 z-20"
+          />
+        )}
 
         <div ref={gulirRef} onScroll={cekGulir} className="overflow-x-auto rounded-b-3xl">
           <table className="w-max min-w-full text-left text-xs leading-snug text-[#1b3560] border-collapse">
@@ -1191,10 +1177,6 @@ function RekapPendanaanTable({ initialRows, onSave }: Props) {
 
 /* ---------- Halaman ---------- */
 export default function RekapPendanaanPage() {
-  const [rows, setRows] = useState<Kegiatan[]>([]);
-  const [memuat, setMemuat] = useState(true);
-  const [galatMuat, setGalatMuat] = useState("");
-
   const bacaData = useCallback(async () => {
     const data = await ambilRekapPendanaan();
     return data.map((record, index) => ({
@@ -1204,53 +1186,25 @@ export default function RekapPendanaanPage() {
     }));
   }, []);
 
-  const muatData = useCallback(async () => {
-    setMemuat(true);
-    setGalatMuat("");
-
-    try {
-      setRows(await bacaData());
-    } catch (error) {
-      console.error("Gagal memuat rekap pendanaan:", error);
-      setGalatMuat(
-        error instanceof Error
-          ? error.message
-          : "Data rekap pendanaan gagal dimuat.",
-      );
-    } finally {
-      setMemuat(false);
-    }
-  }, [bacaData]);
-
-  useEffect(() => {
-    let aktif = true;
-
-    bacaData()
-      .then((data) => {
-        if (aktif) setRows(data);
-      })
-      .catch((error: unknown) => {
-        console.error("Gagal memuat rekap pendanaan:", error);
-        if (aktif) {
-          setGalatMuat(
-            error instanceof Error
-              ? error.message
-              : "Data rekap pendanaan gagal dimuat.",
-          );
-        }
-      })
-      .finally(() => {
-        if (aktif) setMemuat(false);
-      });
-
-    return () => {
-      aktif = false;
-    };
-  }, [bacaData]);
+  const queryClient = useQueryClient();
+  const rekapPendanaanQuery = useQuery({
+    queryKey: ["rekap-pendanaan"],
+    queryFn: bacaData,
+    staleTime: 60 * 1000,
+  });
+  const rows = rekapPendanaanQuery.data ?? [];
+  const memuat = rekapPendanaanQuery.isPending;
+  const galatMuat = rekapPendanaanQuery.error instanceof Error
+    ? rekapPendanaanQuery.error.message
+    : "";
+  const muatData = () => {
+    void rekapPendanaanQuery.refetch();
+  };
 
   const simpanData = useCallback(async (data: Kegiatan[]) => {
     await simpanSemuaRekapPendanaan(data);
-  }, []);
+    await queryClient.invalidateQueries({ queryKey: ["rekap-pendanaan"] });
+  }, [queryClient]);
 
   return (
     // overflow-x-hidden (bukan overflow-hidden) supaya dropdown tidak terpotong; mt-16 di HP, mt-20 dari md

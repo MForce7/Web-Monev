@@ -21,6 +21,10 @@ const adminClient = createClient(supabaseUrl, serviceRoleKey, {
 const KATEGORI_VALID = ["Rupiah Murni", "PNBP"];
 
 const SKEMA_VALID = ["ORPA", "DFRI", "RIIM", "PRIS", "Hibah", "SBKU"];
+const PROGRAM_SKEMA_VALID_PER_UNIT: Record<string, string[]> = {
+  ORPA: ["RIIM", "PRIS", "Hibah"],
+  DFRI: ["SBKU"],
+};
 
 type TargetPayload = {
   jenis: string;
@@ -34,7 +38,9 @@ type AktivitasPayload = {
   keterangan: string;
   targetOutputs: TargetPayload[];
   kategoriPendanaan: string;
-  skemaMitraProgram: string;
+  skemaMitraProgram?: string;
+  unitPengampuDifa?: string;
+  programSkemaPendanaan?: string;
 };
 
 function response(data: unknown, status = 200) {
@@ -88,15 +94,29 @@ function validasiAktivitas(aktivitas: AktivitasPayload[]) {
       );
     }
 
-    if (!SKEMA_VALID.includes(a.skemaMitraProgram)) {
-      throw new Error(
-        `Skema aktivitas ke-${i + 1} tidak valid.`
-      );
-    }
-    if (!normalisasiSkema(a.skemaMitraProgram)) {
+    const memakaiFieldSkemaTerpisah =
+      typeof a.unitPengampuDifa === "string" ||
+      typeof a.programSkemaPendanaan === "string";
+
+    if (memakaiFieldSkemaTerpisah) {
+      const unit = a.unitPengampuDifa?.trim() ?? "";
+      const program = a.programSkemaPendanaan?.trim() ?? "";
+      const programValid =
+        PROGRAM_SKEMA_VALID_PER_UNIT[unit]?.includes(program) ?? false;
+
+      if (
+        !programValid ||
+        (a.kategoriPendanaan === "PNBP" && unit !== "ORPA")
+      ) {
         throw new Error(
-            `Skema aktivitas ke-${i + 1} tidak valid.`
+          `Skema aktivitas ke-${i + 1} tidak valid.`
         );
+      }
+    } else if (
+      !SKEMA_VALID.includes(a.skemaMitraProgram ?? "") ||
+      !normalisasiSkema(a.skemaMitraProgram ?? "")
+    ) {
+      throw new Error(`Skema aktivitas ke-${i + 1} tidak valid.`);
     }
 
     if (!Array.isArray(a.targetOutputs) || a.targetOutputs.length === 0) {
@@ -132,13 +152,20 @@ async function simpanAktivitas(
   const tahun = new Date().getFullYear();
 
   const rows = aktivitas.map((a) => {
-    const skema = normalisasiSkema(a.skemaMitraProgram);
+    const memakaiFieldSkemaTerpisah =
+      typeof a.unitPengampuDifa === "string" ||
+      typeof a.programSkemaPendanaan === "string";
+    const skema = normalisasiSkema(a.skemaMitraProgram ?? "");
 
-    const unitPengampuDifa =
-      skema === "ORPA" || skema === "DFRI" ? skema : "";
+    const unitPengampuDifa = memakaiFieldSkemaTerpisah
+      ? a.unitPengampuDifa?.trim() ?? ""
+      : skema === "ORPA" || skema === "DFRI"
+        ? skema
+        : "";
 
-    const programSkemaPendanaan =
-      ["RIIM", "PRIS", "Hibah", "SBKU"].includes(skema)
+    const programSkemaPendanaan = memakaiFieldSkemaTerpisah
+      ? a.programSkemaPendanaan?.trim() ?? ""
+      : ["RIIM", "PRIS", "Hibah", "SBKU"].includes(skema)
         ? skema
         : "";
 
@@ -755,6 +782,77 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
 
+    if (body.action === "bulk_update_activity_funding") {
+      const requestedActivityIds: unknown = body.activityIds;
+      if (
+        !Array.isArray(requestedActivityIds) ||
+        requestedActivityIds.length === 0 ||
+        requestedActivityIds.some(
+          (activityId) => typeof activityId !== "string" || !activityId.trim()
+        )
+      ) {
+        throw new Error("Pilih setidaknya satu kegiatan.");
+      }
+
+      const activityIds = [...new Set(
+        requestedActivityIds.map((activityId: unknown) => text(activityId))
+      )];
+      if (activityIds.length !== requestedActivityIds.length) {
+        throw new Error("Daftar kegiatan berisi pilihan duplikat.");
+      }
+
+      const fields = record(body.fields);
+      const kategoriPendanaan = text(fields.kategoriPendanaan);
+      const unitPengampuDifa = text(fields.unitPengampuDifa);
+      const programSkemaPendanaan = text(fields.programSkemaPendanaan);
+
+      if (!KATEGORI_VALID.includes(kategoriPendanaan)) {
+        throw new Error("Kategori pendanaan tidak valid.");
+      }
+      if (!["ORPA", "DFRI"].includes(unitPengampuDifa)) {
+        throw new Error("Unit Pengampu DIPA harus ORPA atau DFRI.");
+      }
+      if (kategoriPendanaan === "PNBP" && unitPengampuDifa !== "ORPA") {
+        throw new Error("Kategori PNBP hanya boleh menggunakan Unit Pengampu DIPA ORPA.");
+      }
+      if (!PROGRAM_SKEMA_VALID_PER_UNIT[unitPengampuDifa]?.includes(programSkemaPendanaan)) {
+        throw new Error(
+          `Program/Skema Pendanaan tidak sesuai dengan Unit Pengampu DIPA ${unitPengampuDifa}.`
+        );
+      }
+
+      const { data, error: updateError } = await adminClient.rpc(
+        "admin_bulk_update_activity_funding",
+        {
+          p_activity_ids: activityIds,
+          p_kategori_pendanaan: kategoriPendanaan,
+          p_unit_pengampu_difa: unitPengampuDifa,
+          p_program_skema_pendanaan: programSkemaPendanaan,
+        }
+      );
+
+      if (updateError) throw new Error(updateError.message);
+      if (!Array.isArray(data) || data.length !== 1) {
+        throw new Error("Server tidak mengembalikan hasil pembaruan kegiatan.");
+      }
+
+      const result = record(data[0]);
+      const updatedActivities = Number(result.updated_activity_count);
+      const updatedAccounts = Number(result.updated_account_count);
+      if (
+        !Number.isInteger(updatedActivities) ||
+        !Number.isInteger(updatedAccounts)
+      ) {
+        throw new Error("Server mengembalikan jumlah kegiatan yang tidak valid.");
+      }
+
+      return response({
+        success: true,
+        updatedAccounts,
+        updatedActivities,
+      });
+    }
+
     if (
       body.action === "import_logbook" ||
       (!body.action && Array.isArray(body.logbook))
@@ -855,16 +953,19 @@ Deno.serve(async (req) => {
 
       createdUserId = authData.user.id;
 
-      // Buat profil dengan ID yang sama dengan auth.users.
+      // Sinkronkan profil, baik dibuat oleh trigger Auth maupun belum ada.
       const { error: insertProfileError } = await adminClient
         .from("profiles")
-        .insert({
-          id: createdUserId,
-          full_name: identitas.nama.trim(),
-          role: "researcher",
-          unit_kerja: identitas.unitKerja.trim(),
-          satuan_kerja: identitas.satuanKerja?.trim() ?? "",
-        });
+        .upsert(
+          {
+            id: createdUserId,
+            full_name: identitas.nama.trim(),
+            role: "researcher",
+            unit_kerja: identitas.unitKerja.trim(),
+            satuan_kerja: identitas.satuanKerja?.trim() ?? "",
+          },
+          { onConflict: "id" }
+        );
 
       if (insertProfileError) {
         throw new Error(insertProfileError.message);

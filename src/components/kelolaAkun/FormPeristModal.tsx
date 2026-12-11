@@ -386,7 +386,7 @@ export function FormPeristModal({
 
       if (!a.unitPengampuDifa) {
         e.skema =
-          "Pilih unit pengampu DIFA";
+          "Pilih unit pengampu DIPA";
       } else if (!a.programSkemaPendanaan) {
         e.skema =
           "Pilih program/skema pendanaan";

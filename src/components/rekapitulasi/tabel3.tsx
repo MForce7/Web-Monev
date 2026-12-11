@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
 import { GRAD_CARD } from "@config/Warna.ts";
 import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
 import rekapOutput from "@data/rekapOutput.json";
+import TombolPanahGulir from "@components/TombolPanahGulir";
 import { unduhExcelPemantauan } from "@components/dashboard_2/pemantauan/unduhExcelPemantauan.ts";
 import DropdownPusatRiset from "./DropdownPusatRiset.tsx";
 import { cetakPdfPemantauan, BULAN, daftar } from "@lib/pemantauan";
@@ -217,7 +217,11 @@ export default function Tabel3({ pusatRiset, onChangePusatRiset }: Props) {
           {bisaKanan && (
             <>
               <div className="pointer-events-none absolute inset-y-0 right-0 z-20 w-6 bg-gradient-to-l from-[#1b3f78]/10 to-transparent" />
-              <TombolPanah arah="kanan" onClick={() => geser(1)} />
+              <TombolPanahGulir
+                arah="kanan"
+                onClick={() => geser(1)}
+                positionClassName="top-9 right-2 z-30 -translate-y-1/2"
+              />
             </>
           )}
           {bisaKiri && (
@@ -226,28 +230,17 @@ export default function Tabel3({ pusatRiset, onChangePusatRiset }: Props) {
                 className="pointer-events-none absolute inset-y-0 z-20 w-6 bg-gradient-to-r from-[#1b3f78]/10 to-transparent"
                 style={{ left: "var(--sticky-w)" }}
               />
-              <TombolPanah arah="kiri" onClick={() => geser(-1)} style={{ left: "calc(var(--sticky-w) + 8px)" }} />
+              <TombolPanahGulir
+                arah="kiri"
+                onClick={() => geser(-1)}
+                positionClassName="top-9 left-2 z-30 -translate-y-1/2"
+                style={{ left: "calc(var(--sticky-w) + 8px)" }}
+              />
             </>
           )}
         </div>
       </section>
     </div>
-  );
-}
-
-function TombolPanah({ arah, onClick, style }: { arah: "kiri" | "kanan"; onClick: () => void; style?: CSSProperties }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={arah === "kanan" ? "Geser ke kanan" : "Geser ke kiri"}
-      style={style}
-      className={`absolute top-9 z-30 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-lg font-bold text-[#2a5aa8] shadow-[0_2px_8px_rgba(27,63,120,0.3)] transition hover:bg-[#eaf0fa] ${
-        arah === "kanan" ? "right-2" : ""
-      }`}
-    >
-      {arah === "kanan" ? "›" : "‹"}
-    </button>
   );
 }
 

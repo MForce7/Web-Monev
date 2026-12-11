@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Jumbotron from "@components/dashboard_2/jumbotron.tsx";
 import CalendarBox, { toKey, type Agenda } from "@components/dashboard_2/calendarbox";
 import CalendarDesc from "@components/dashboard_2/calendardesc";
 import TriwulanStat from "@components/dashboard_2/triwulanStat";
-import Leaderboard, { type LeaderboardData } from "@components/dashboard_2/leaderboard";
+import Leaderboard from "@components/dashboard_2/leaderboard";
 import  TabelPemantauan  from "@components/dashboard_2/pemantauan/TabelPemantauan.tsx";
-import type { DashboardData } from "@/types/dashboard";
 import { useAuth } from "@lib/AuthContext";
 import { useYear } from "@lib/YearContext";
 import { fetchAgendas } from "@lib/supabaseAgendaData";
 import { fetchLeaderboardData, fetchTriwulanDashboardData } from "@lib/analyticsData";
+
+const EMPTY_AGENDAS: Agenda[] = [];
 
 export default function DashboardV2() {
   const { role } = useAuth();
@@ -23,45 +25,49 @@ export default function DashboardV2() {
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDate, setSelectedDate] = useState(todayKey);
-  const [agendas, setAgendas] = useState<Agenda[]>([]);
+  const agendasQuery = useQuery({
+    queryKey: ["agendas"],
+    queryFn: fetchAgendas,
+    enabled: isAdmin,
+    staleTime: 60 * 1000,
+  });
+  const queryClient = useQueryClient();
+  const agendas = agendasQuery.data ?? EMPTY_AGENDAS;
+  const setAgendas = useCallback<Dispatch<SetStateAction<Agenda[]>>>(
+    (update) => {
+      queryClient.setQueryData<Agenda[]>(["agendas"], (previous) => {
+        const current = previous ?? EMPTY_AGENDAS;
+        return typeof update === "function" ? update(current) : update;
+      });
+    },
+    [queryClient],
+  );
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  const [dashboardResult, setDashboardResult] = useState<{
-    year: number;
-    dashboard: DashboardData;
-    leaderboard: LeaderboardData;
-  } | null>(null);
-  const [loadError, setLoadError] = useState<{ year: number; message: string } | null>(null);
+  const dashboardQuery = useQuery({
+    queryKey: ["dashboard-analytics", dashboardYear],
+    staleTime: 60 * 1000,
+    placeholderData: (previous) => previous,
+    queryFn: async () => {
+      const [dashboard, leaderboard] = await Promise.all([
+        fetchTriwulanDashboardData(dashboardYear),
+        fetchLeaderboardData(dashboardYear),
+      ]);
+      return { year: dashboardYear, dashboard, leaderboard };
+    },
+  });
+  const dashboardResult = dashboardQuery.data;
 
   // Filter untuk tabel Pemantauan (hanya pusat riset, tanpa bulan)
   const [pusatRiset, setPusatRiset] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchAgendas().then(setAgendas).catch(() => {});
-
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([fetchTriwulanDashboardData(dashboardYear), fetchLeaderboardData(dashboardYear)])
-      .then(([dashboard, leaderboard]) => {
-        if (cancelled) return;
-        setDashboardResult({ year: dashboardYear, dashboard, leaderboard });
-        setLoadError(null);
-      })
-      .catch((err: Error) => {
-        if (!cancelled) setLoadError({ year: dashboardYear, message: err.message });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [dashboardYear]);
-
   const dashboardData = dashboardResult?.dashboard ?? null;
   const leaderboardData = dashboardResult?.leaderboard ?? null;
-  const currentLoadError = loadError?.year === dashboardYear ? loadError.message : null;
-  const isLoadingDashboard = dashboardResult?.year !== dashboardYear && !currentLoadError;
+  const currentLoadError = dashboardQuery.error instanceof Error
+    ? dashboardQuery.error.message
+    : null;
+  const isLoadingDashboard =
+    dashboardResult?.year !== dashboardYear && !currentLoadError;
 
   const byDate = useMemo(() => {
     const map: Record<string, Agenda[]> = {};
@@ -97,6 +103,11 @@ export default function DashboardV2() {
       <Jumbotron />
       {isAdmin && (
       <div className="w-full bg-[#F6F6F6] px-4 py-8 font-sans text-[#353535] sm:px-8 sm:py-10">
+        {agendasQuery.error instanceof Error && (
+          <p role="alert" className="mx-auto mb-4 max-w-[1320px] text-sm text-red-600">
+            Gagal memuat agenda: {agendasQuery.error.message}
+          </p>
+        )}
         <div className="mx-auto grid max-w-[1320px] items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-stretch">
           <CalendarBox
             viewYear={viewYear}

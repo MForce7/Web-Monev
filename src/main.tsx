@@ -1,54 +1,87 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-import Dashboard2 from './pages/dashboard_v2.tsx'
-import LoginPage from './pages/loginPage.tsx'
-import TestUpload from './pages/TestUpload.tsx'
-import Rekapitulasi from './pages/rekapitulasi.tsx'
-import LogbookPages from './pages/LogbookPages.tsx'
-import AdminLogbookPage from './pages/adminLogbookPage.tsx'
-import Profile from './pages/profile.tsx'
-import ImportJson from './pages/importjson.tsx'
-import RekapPendanaan from './pages/Rekappendanaan.tsx'
-import KelompokRiset from './pages/kelompokriset.tsx'
-import DaftarPeristPage from './pages/daftarPeriset.tsx'
-import Formbaru from './pages/Formbaru.tsx'
+const Dashboard2 = lazy(() => import('./pages/dashboard_v2.tsx'))
+const LoginPage = lazy(() => import('./pages/loginPage.tsx'))
+const ResetPasswordPage = lazy(() => import('./pages/resetPassword.tsx'))
+const TestUpload = lazy(() => import('./pages/TestUpload.tsx'))
+const Rekapitulasi = lazy(() => import('./pages/rekapitulasi.tsx'))
+const AdminLogbookPage = lazy(() => import('./pages/adminLogbookPage.tsx'))
+const Profile = lazy(() => import('./pages/profile.tsx'))
+const ImportJson = lazy(() => import('./pages/importjson.tsx'))
+const RekapPendanaan = lazy(() => import('./pages/Rekappendanaan.tsx'))
+const KelompokRiset = lazy(() => import('./pages/kelompokriset.tsx'))
+const DaftarPeristPage = lazy(() => import('./pages/daftarPeriset.tsx'))
+const Formbaru = lazy(() => import('./pages/Formbaru.tsx'))
+const BulkActivityEditor = lazy(() => import('./pages/bulkActivityEditor.tsx'))
+const LogbookRoute = lazy(() => import('./routes/LogbookRoute.tsx'))
+const LogbookPlaygroundRoute = lazy(() => import('./routes/LogbookPlaygroundRoute.tsx'))
 
 import MainLayout from './components/mainLayout.tsx'
 import ProtectedRoute from './components/protectedRoute.tsx'
 import AdminRoute from './components/AdminRoute.tsx'
 import { AuthProvider } from './lib/AuthContext.tsx'
 import { YearProvider } from './lib/YearContext.tsx'
-import { LogbookDataProvider } from './lib/LogbookDataContext.tsx'
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      gcTime: 5 * 60_000,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+})
+
+function PageLoading() {
+  return (
+    <div role="status" className="flex min-h-48 items-center justify-center p-6 text-sm text-brand-muted">
+      Memuat halaman…
+    </div>
+  )
+}
+
+function renderPage(Page: LazyExoticComponent<ComponentType>) {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <Page />
+    </Suspense>
+  )
+}
 
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
+  { path: '/login', element: renderPage(LoginPage) },
+  { path: '/reset-password', element: renderPage(ResetPasswordPage) },
   {
     element: <MainLayout />,
     children: [
-      { path: '/', element: <Dashboard2 /> },
-      { path: '/dashboard', element: <Dashboard2 /> },
-      { path: '/daftar-periset', element: <DaftarPeristPage /> },
+      { path: '/', element: renderPage(Dashboard2) },
+      { path: '/dashboard', element: renderPage(Dashboard2) },
+      { path: '/daftar-periset', element: renderPage(DaftarPeristPage) },
 
       {
         element: <ProtectedRoute />,
         children: [
-          { path: '/logbook', element: <LogbookPages /> },
-          { path: '/profile', element: <Profile /> },
-          { path: '/test-upload', element: <TestUpload /> },
+          { path: '/logbook', element: renderPage(LogbookRoute) },
+          { path: '/profile', element: renderPage(Profile) },
+          { path: '/test-upload', element: renderPage(TestUpload) },
 
           // Grup khusus admin: wajib login DAN role === 'admin'
           {
             element: <AdminRoute />,
             children: [
-              { path: '/admin/logbook', element: <AdminLogbookPage /> },
-              { path: '/rekapitulasi', element: <Rekapitulasi /> },
-              { path: '/importjson', element: <ImportJson /> },
-              { path: '/rekappendanaan', element: <RekapPendanaan /> },
-              { path: '/kelompokriset', element: <KelompokRiset /> },
-              { path: '/formbaru', element: <Formbaru /> },
+              { path: '/admin/logbook', element: renderPage(AdminLogbookPage) },
+              { path: '/rekapitulasi', element: renderPage(Rekapitulasi) },
+              { path: '/importjson', element: renderPage(ImportJson) },
+              { path: '/rekappendanaan', element: renderPage(RekapPendanaan) },
+              { path: '/kelompokriset', element: renderPage(KelompokRiset) },
+              { path: '/formbaru', element: renderPage(Formbaru) },
+              { path: '/admin/bulk-activity-editor', element: renderPage(BulkActivityEditor) },
+              { path: '/admin/logbook-playground', element: renderPage(LogbookPlaygroundRoute) },
             ],
           },
         ],
@@ -57,16 +90,21 @@ const router = createBrowserRouter([
   },
 ])
 
-// Urutan provider penting:
-// AuthProvider -> YearProvider (butuh role dari Auth) -> LogbookDataProvider (nanti butuh tahun)
+// Urutan provider penting: AuthProvider -> YearProvider (membaca role dari Auth).
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <YearProvider>
+          <RouterProvider router={router} />
+        </YearProvider>
+      </AuthProvider>
+    </QueryClientProvider>
+  )
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider>
-      <YearProvider>
-        <LogbookDataProvider>
-          <RouterProvider router={router} />
-        </LogbookDataProvider>
-      </YearProvider>
-    </AuthProvider>
+    <App />
   </StrictMode>,
 )

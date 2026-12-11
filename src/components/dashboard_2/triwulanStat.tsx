@@ -67,6 +67,17 @@ export default function TriwulanStat({ statData }: DashboardProps) {
             </div>
 
             <PrChart data={view.prChart} />
+
+            <div className="mx-auto mt-4 max-w-3xl px-2 text-center sm:mt-8">
+              <h2 className="m-0 text-balance text-xl font-bold leading-7 text-[#353535] sm:text-2xl sm:leading-8 lg:text-[30px] lg:leading-9">
+                Kinerja Program RIIM dan PRIS
+              </h2>
+              <p className="mb-0 mt-2 text-pretty text-sm font-medium leading-6 text-[#737373] sm:mt-3 sm:text-base lg:text-lg">
+                Jumlah output berstatus akhir, diakumulasikan dari seluruh pusat riset pada periode ini.
+              </p>
+            </div>
+
+            <PrChart data={view.programChart} columns={2} />
           </div>
         )}
       </div>

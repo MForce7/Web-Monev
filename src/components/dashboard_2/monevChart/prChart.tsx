@@ -21,9 +21,10 @@ export type PusatRisetData = {
 
 interface PrChartProps {
   data: PusatRisetData; // dikirim dari parent
+  columns?: 2 | 4;
 }
 
-export default function PrChart({ data }: PrChartProps) {
+export default function PrChart({ data, columns = 4 }: PrChartProps) {
   const { kategori, items } = data;
 
   if (items.length === 0) {
@@ -36,9 +37,10 @@ export default function PrChart({ data }: PrChartProps) {
     from: k.to,
     to: k.from,
   }));
+  const wideGridColumns = columns === 2 ? "xl:grid-cols-2" : "xl:grid-cols-4";
 
   return (
-    <div className="mt-2 grid w-full grid-cols-1 gap-4 text-left sm:mt-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className={`mt-2 grid w-full grid-cols-1 gap-4 text-left sm:mt-4 md:grid-cols-2 ${wideGridColumns}`}>
       {items.map((p) => (
         <Card key={p.nama} className="h-full min-w-0 border border-slate-200/80 bg-white p-3 shadow-sm sm:p-4">
           <h4 className="mb-2 text-center text-sm font-bold text-slate-800">

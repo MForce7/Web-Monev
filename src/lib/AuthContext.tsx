@@ -1,12 +1,13 @@
-import { createContext, useContext, useEffect, type ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import { useSession } from './useSession'
 import { useProfile } from './useProfile'
-import { debugCetakSemuaProfil } from './debugProfiles' // DEBUG SEMENTARA
 
 
 interface AuthContextValue {
   session: ReturnType<typeof useSession>['session']
   sessionLoading: boolean
+  passwordRecovery: boolean
+  clearPasswordRecovery: () => void
   role: string | null
   roleLoading: boolean
 }
@@ -14,19 +15,19 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { session, loading: sessionLoading } = useSession()
+  const {
+    session,
+    loading: sessionLoading,
+    passwordRecovery,
+    clearPasswordRecovery,
+  } = useSession()
   const { profile, loading: roleLoading } = useProfile(session?.user?.id)
-
-  useEffect(() => {
-    if (session) {
-      void debugCetakSemuaProfil()
-    }
-  }, [session])
-
 
   const value: AuthContextValue = {
     session,
     sessionLoading,
+    passwordRecovery,
+    clearPasswordRecovery,
     role: profile?.role ?? null,
     roleLoading,
   }

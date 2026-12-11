@@ -3,7 +3,9 @@
 // import { JUMLAH_BARIS_KOSONG } from "../../../config/Datacontoh.ts";
 // import rekapOutput from "../../../data/rekapOutput.json";
 import DropdownPusatRiset from "@components/rekapitulasi/DropdownPusatRiset.tsx";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { GRAD_CARD } from "@config/Warna.ts";
 import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
 // import DropdownPusatRiset from "../DropdownPusatRiset.tsx";
@@ -33,6 +35,47 @@ const MIN_COLUMN_WIDTHS = [
   ...Array.from({ length: BULAN.length }, () => [88, 100]).flat(),
 ];
 const MAX_COLUMN_WIDTH = 720;
+const EMPTY_ROWS: BarisPantau[] = [];
+
+const BarisPemantauan = memo(function BarisPemantauan({
+  row,
+  index,
+  measureElement,
+}: {
+  row?: BarisPantau;
+  index: number;
+  measureElement: (node: HTMLTableRowElement | null) => void;
+}) {
+  return (
+    <tr
+      ref={measureElement}
+      data-index={index}
+      className={`min-h-[52px] transition-colors hover:bg-[#eaf0fa] [&:last-child>td]:border-b-0 ${
+        index % 2 === 1 ? "bg-[#f5f8fd]" : "bg-white"
+      }`}
+    >
+      <td className={`${td} ${stickyBody1} h-[52px] bg-inherit`}>{row ? index + 1 : null}</td>
+      <td className={`${td} ${stickyBody2} bg-inherit text-left font-medium`}>{row?.nama}</td>
+      <td className={`${td} ${stickyBody3} bg-inherit text-left`} title={row?.judul}>
+        {row?.judul || "-"}
+      </td>
+      <td className={`${td} ${stickyBody4} bg-inherit text-left`} title={row?.pusatRiset}>
+        {row?.pusatRiset || "-"}
+      </td>
+      {BULAN.map((bulan) => {
+        const status = row?.bulan?.[bulan];
+        return (
+          <FragmentSel
+            key={bulan}
+            ada={!!row}
+            status={status?.status}
+            belum={status?.belumSesuai}
+          />
+        );
+      })}
+    </tr>
+  );
+});
 
 // bulan tetap ada di tipe props supaya cocok dengan komponen lain, tapi tidak dipakai di sini
 type Props = {
@@ -97,32 +140,16 @@ export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset 
   /* ---------- Data ----------
      Diambil langsung dari Supabase (tabel activities + monthly_reports), lalu status
      tiap bulan dihitung lewat periksaIsi() berdasarkan isian asli logbook-nya. */
-  const [hasilPemuatan, setHasilPemuatan] = useState<{ tahun: number; data: BarisPantau[] } | null>(null);
-  const [errorPemuatan, setErrorPemuatan] = useState<{ tahun: number; pesan: string } | null>(null);
-  const semua = useMemo(
-    () => hasilPemuatan?.tahun === tahun ? hasilPemuatan.data : [],
-    [hasilPemuatan, tahun],
-  );
-  const memuat = hasilPemuatan?.tahun !== tahun && errorPemuatan?.tahun !== tahun;
-  const galat = errorPemuatan?.tahun === tahun ? errorPemuatan.pesan : null;
-
-  useEffect(() => {
-    let batal = false;
-
-    fetchPemantauanData(tahun)
-      .then((hasil) => {
-        if (batal) return;
-        setHasilPemuatan({ tahun, data: hasil });
-        setErrorPemuatan(null);
-      })
-      .catch((err: Error) => {
-        if (!batal) setErrorPemuatan({ tahun, pesan: err.message });
-      });
-
-    return () => {
-      batal = true;
-    };
-  }, [tahun]);
+  const pemantauanQuery = useQuery({
+    queryKey: ["pemantauan-status", tahun],
+    queryFn: () => fetchPemantauanData(tahun),
+    staleTime: 30 * 1000,
+  });
+  const semua = pemantauanQuery.data ?? EMPTY_ROWS;
+  const memuat = pemantauanQuery.isPending;
+  const galat = pemantauanQuery.error instanceof Error
+    ? pemantauanQuery.error.message
+    : null;
 
   // Daftar unit kerja / pusat riset dibentuk dari data asli (bukan daftar statis),
   // supaya pilihan filter selalu cocok dengan nilai yang benar-benar ada di database.
@@ -133,18 +160,47 @@ export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset 
   }, [semua]);
 
   const [cari, setCari] = useState("");
+  const [cariTertunda, setCariTertunda] = useState(cari);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCariTertunda(cari), 350);
+    return () => window.clearTimeout(timer);
+  }, [cari]);
 
   // "Semua Pusat Riset" (atau belum memilih) = tampilkan semua ketua tim
   const data = useMemo(() => {
-    const kataKunci = cari.trim().toLowerCase();
+    const kataKunci = cariTertunda.trim().toLowerCase();
     return semua.filter((d) => {
       const cocokUnit = !pusatRiset || pusatRiset === "Semua Pusat Riset" || d.pusatRiset === pusatRiset;
       const cocokNama = !kataKunci || d.nama.toLowerCase().includes(kataKunci);
       return cocokUnit && cocokNama;
     });
-  }, [semua, pusatRiset, cari]);
+  }, [semua, pusatRiset, cariTertunda]);
 
   const jumlahBaris = Math.max(data.length, JUMLAH_BARIS_KOSONG);
+  const [scrollMargin, setScrollMargin] = useState(0);
+  const tbodyRef = useRef<HTMLTableSectionElement>(null);
+
+  useLayoutEffect(() => {
+    const ukurPosisiTabel = () => {
+      const tbody = tbodyRef.current;
+      if (tbody) setScrollMargin(tbody.getBoundingClientRect().top + window.scrollY);
+    };
+
+    ukurPosisiTabel();
+    window.addEventListener("resize", ukurPosisiTabel);
+    return () => window.removeEventListener("resize", ukurPosisiTabel);
+  }, [memuat, galat, tahun]);
+
+  const rowVirtualizer = useWindowVirtualizer<HTMLTableRowElement>({
+    count: jumlahBaris,
+    estimateSize: () => 52,
+    getItemKey: (index) => data[index]?.id ?? `kosong-${index}`,
+    overscan: 8,
+    scrollMargin,
+    useFlushSync: false,
+  });
+  const barisVirtual = rowVirtualizer.getVirtualItems();
 
   const ref = useRef<HTMLDivElement>(null);
   const [bisaKiri, setBisaKiri] = useState(false);
@@ -302,31 +358,35 @@ export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset 
                     </tr>
                   </thead>
 
-                  <tbody>
-                    {Array.from({ length: jumlahBaris }).map((_, i) => {
-                      const d = data[i];
-                      return (
-                        <tr
-                          key={d?.id ?? `kosong-${i}`}
-                          className={`min-h-[52px] transition-colors hover:bg-[#eaf0fa] [&:last-child>td]:border-b-0 ${
-                            i % 2 === 1 ? "bg-[#f5f8fd]" : "bg-white"
-                          }`}
-                        >
-                          <td className={`${td} ${stickyBody1} h-[52px] bg-inherit`}>{d ? i + 1 : null}</td>
-                          <td className={`${td} ${stickyBody2} bg-inherit text-left font-medium`}>{d?.nama}</td>
-                          <td className={`${td} ${stickyBody3} bg-inherit text-left`} title={d?.judul}>
-                            {d?.judul || "-"}
-                          </td>
-                          <td className={`${td} ${stickyBody4} bg-inherit text-left`} title={d?.pusatRiset}>
-                            {d?.pusatRiset || "-"}
-                          </td>
-                          {BULAN.map((b) => {
-                            const s = d?.bulan?.[b];
-                            return <FragmentSel key={b} ada={!!d} status={s?.status} belum={s?.belumSesuai} />;
-                          })}
-                        </tr>
-                      );
-                    })}
+                  <tbody ref={tbodyRef}>
+                    {barisVirtual.length > 0 && barisVirtual[0].start > scrollMargin && (
+                      <tr aria-hidden="true">
+                        <td
+                          colSpan={COLUMN_COUNT}
+                          style={{ height: barisVirtual[0].start - scrollMargin, padding: 0, border: 0 }}
+                        />
+                      </tr>
+                    )}
+                    {barisVirtual.map((baris) => (
+                      <BarisPemantauan
+                        key={baris.key}
+                        row={data[baris.index]}
+                        index={baris.index}
+                        measureElement={rowVirtualizer.measureElement}
+                      />
+                    ))}
+                    {barisVirtual.length > 0 && (
+                      <tr aria-hidden="true">
+                        <td
+                          colSpan={COLUMN_COUNT}
+                          style={{
+                            height: rowVirtualizer.getTotalSize() - barisVirtual[barisVirtual.length - 1].end,
+                            padding: 0,
+                            border: 0,
+                          }}
+                        />
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>

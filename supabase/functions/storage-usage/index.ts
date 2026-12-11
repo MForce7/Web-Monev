@@ -7,14 +7,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const managementApiToken = Deno.env.get("MANAGEMENT_API_ACCESS_TOKEN");
-
-const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
-
 function response(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -22,73 +14,94 @@ function response(data: unknown, status = 200) {
   });
 }
 
+function getServiceRoleKey() {
+  const legacyKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacyKey) return legacyKey;
+
+  const secretKeysValue = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (!secretKeysValue) return null;
+
+  const secretKeys: unknown = JSON.parse(secretKeysValue);
+  if (typeof secretKeys !== "object" || secretKeys === null || Array.isArray(secretKeys)) {
+    throw new Error("SUPABASE_SECRET_KEYS is not a JSON object.");
+  }
+  const defaultKey = (secretKeys as Record<string, unknown>).default;
+  return typeof defaultKey === "string" && defaultKey ? defaultKey : null;
+}
+
 Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-  if (request.method !== "POST") {
-    return response({ error: "Method not allowed." }, 405);
-  }
+  let stage = "request";
+  try {
+    if (request.method === "OPTIONS") {
+      return new Response("ok", { headers: corsHeaders });
+    }
+    if (request.method !== "POST") {
+      return response({ error: "Method not allowed." }, 405);
+    }
 
-  const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) return response({ error: "Sesi login tidak tersedia." }, 401);
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    if (!supabaseUrl) {
+      return response({ error: "Secret bawaan SUPABASE_URL tidak tersedia di Edge Function." }, 500);
+    }
 
-  const {
-    data: { user },
-    error: authError,
-  } = await adminClient.auth.getUser(token);
-  if (authError || !user) return response({ error: "Sesi login tidak valid." }, 401);
+    stage = "Supabase API key";
+    const serviceRoleKey = getServiceRoleKey();
+    if (!serviceRoleKey) {
+      return response({
+        error: "Kunci server Supabase tidak tersedia. Periksa SUPABASE_SECRET_KEYS bawaan atau SUPABASE_SERVICE_ROLE_KEY.",
+      }, 500);
+    }
+    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
-  const { data: profile, error: profileError } = await adminClient
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (profileError) return response({ error: "Gagal memeriksa hak akses admin." }, 500);
-  if (profile?.role !== "admin") return response({ error: "Akses admin diperlukan." }, 403);
-  if (!managementApiToken) {
-    return response({ error: "Secret MANAGEMENT_API_ACCESS_TOKEN belum dikonfigurasi." }, 500);
+    const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
+    if (!token) return response({ error: "Sesi login tidak tersedia." }, 401);
+
+    stage = "user authentication";
+    const {
+      data: { user },
+      error: authError,
+    } = await adminClient.auth.getUser(token);
+    if (authError || !user) return response({ error: "Sesi login tidak valid." }, 401);
+
+    stage = "admin authorization";
+    const { data: profile, error: profileError } = await adminClient
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profileError) {
+      console.error("storage-usage profile lookup failed", profileError.message);
+      return response({ error: "Gagal memeriksa hak akses admin." }, 500);
+    }
+    if (profile?.role !== "admin") return response({ error: "Akses admin diperlukan." }, 403);
+    stage = "database size RPC";
+    const { data: sizeBytes, error: sizeError } = await adminClient.rpc("get_database_size_bytes");
+    if (sizeError) {
+      console.error("storage-usage database size RPC failed", sizeError.message);
+      return response({
+        error: "Gagal membaca ukuran database. Pastikan migrasi RPC ukuran database sudah diterapkan.",
+      }, 500);
+    }
+    if (
+      (typeof sizeBytes !== "string" && typeof sizeBytes !== "number") ||
+      (typeof sizeBytes === "string" && !/^\d+$/.test(sizeBytes))
+    ) {
+      console.error("storage-usage database size RPC returned invalid data", sizeBytes);
+      return response({ error: "Ukuran database yang dikembalikan tidak valid." }, 502);
+    }
+
+    const usedBytes = Number(sizeBytes);
+    if (!Number.isSafeInteger(usedBytes) || usedBytes < 0) {
+      console.error("storage-usage database size RPC returned invalid size", sizeBytes);
+      return response({ error: "Ukuran database yang dikembalikan tidak valid." }, 502);
+    }
+
+    return response({ usedBytes });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("storage-usage request failed", { stage, message });
+    return response({ error: `Terjadi kesalahan pada tahap ${stage}. Periksa Edge Function logs.` }, 500);
   }
-
-  const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
-  if (!projectRef || projectRef === "localhost" || projectRef === "127") {
-    return response({ error: "Project ref Supabase tidak dapat ditentukan." }, 500);
-  }
-
-  const managementResponse = await fetch(
-    `https://api.supabase.com/v1/projects/${projectRef}/database/query/read-only`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${managementApiToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        query:
-          "select pg_catalog.pg_database_size(pg_catalog.current_database())::text as size_bytes;",
-      }),
-    },
-  );
-  if (!managementResponse.ok) {
-    return response(
-      { error: `Supabase Management API gagal membaca ukuran database (HTTP ${managementResponse.status}).` },
-      502,
-    );
-  }
-
-  const result: unknown = await managementResponse.json();
-  if (!Array.isArray(result) || result.length === 0 || typeof result[0] !== "object" || result[0] === null) {
-    return response({ error: "Supabase Management API mengembalikan format ukuran database yang tidak valid." }, 502);
-  }
-
-  const sizeBytes = (result[0] as { size_bytes?: unknown }).size_bytes;
-  if (typeof sizeBytes !== "string" && typeof sizeBytes !== "number") {
-    return response({ error: "Supabase Management API tidak mengembalikan ukuran database." }, 502);
-  }
-  const usedBytes = Number(sizeBytes);
-  if (!Number.isSafeInteger(usedBytes) || usedBytes < 0) {
-    return response({ error: "Ukuran database yang dikembalikan tidak valid." }, 502);
-  }
-
-  return response({ usedBytes });
 });

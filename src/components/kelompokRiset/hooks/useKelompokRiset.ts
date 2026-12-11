@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   SEMUA,
@@ -20,13 +21,22 @@ function cloneData(data: PusatRiset[]): PusatRiset[] {
   return JSON.parse(JSON.stringify(data)) as PusatRiset[];
 }
 
+const EMPTY_PUSAT_RISET: PusatRiset[] = [];
+
 export function useKelompokRiset() {
-  const [data, setData] = useState<PusatRiset[]>([]);
+  const queryClient = useQueryClient();
+  const dataQuery = useQuery({
+    queryKey: ["kelompok-riset"],
+    queryFn: ambilKelompokRiset,
+    staleTime: 5 * 60 * 1000,
+  });
+  const data = dataQuery.data ?? EMPTY_PUSAT_RISET;
+  const memuat = dataQuery.isPending;
+  const errorMuat = dataQuery.error instanceof Error
+    ? dataQuery.error.message
+    : null;
   const [draft, setDraft] = useState<PusatRiset[]>([]);
   const [modeEdit, setModeEdit] = useState(false);
-
-  const [memuat, setMemuat] = useState(true);
-  const [errorMuat, setErrorMuat] = useState<string | null>(null);
 
   const [menyimpan, setMenyimpan] = useState(false);
   const [errorSimpan, setErrorSimpan] = useState<string | null>(null);
@@ -36,26 +46,9 @@ export function useKelompokRiset() {
 
   const activeData = modeEdit ? draft : data;
 
-  const muatData = useCallback(async () => {
-    try {
-      setMemuat(true);
-      setErrorMuat(null);
-
-      const hasil = await ambilKelompokRiset();
-      setData(hasil);
-    } catch (error) {
-      console.error("Gagal memuat data kelompok riset:", error);
-      setErrorMuat(
-        error instanceof Error ? error.message : "Gagal memuat data.",
-      );
-    } finally {
-      setMemuat(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    muatData();
-  }, [muatData]);
+  const muatData = () => {
+    void dataQuery.refetch();
+  };
 
   function mulaiEdit() {
     setDraft(cloneData(data));
@@ -74,7 +67,7 @@ export function useKelompokRiset() {
 
       await simpanKelompokRiset(draft);
 
-      setData(cloneData(draft));
+      queryClient.setQueryData<PusatRiset[]>(["kelompok-riset"], cloneData(draft));
       setDraft([]);
       setModeEdit(false);
 

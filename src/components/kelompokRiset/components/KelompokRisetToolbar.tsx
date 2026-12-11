@@ -131,7 +131,7 @@ export default function KelompokRisetToolbar({
             className={tombol}
             style={{ background: GRAD_BIRU_TUA }}
           >
-            + Update Data
+            + Import Data
           </button>
 
           <button

@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { HeaderData } from '@/types/monev'
 import { STATUS_PELAKSANAAN } from '@/types/monev'
-import { KATEGORI_PENDANAAN, UNIT_PENGAMPU_DIFA, PROGRAM_SKEMA_PENDANAAN } from '@lib/config'
+import { useLogbookDropdownSettings } from '@lib/useLogbookDropdownSettings'
 import { HEADER_INPUT, Row, WRAP } from './shared'
 
 /* ───────────────────────── Bar judul (dulu HeaderBar.tsx) ───────────────────────── */
@@ -52,16 +52,18 @@ interface PlainSelectProps {
 
 function PlainSelect({ label, value, options, isEditing, onChange }: PlainSelectProps) {
   const current = options.find((o) => o.value === value)
+  const selectedValue = current?.value ?? (value || options[0]?.value || '')
 
   return (
     <Row label={label}>
       {isEditing ? (
         <select
           aria-label={label}
-          value={current?.value ?? options[0]?.value ?? ''}
+          value={selectedValue}
           onChange={(e) => onChange(e.target.value)}
           className={`w-full p-2 text-sm ${HEADER_INPUT}`}
         >
+          {!current && value && <option value={value}>{value} (lama)</option>}
           {options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -97,40 +99,57 @@ interface InfoRowsProps {
 }
 
 export function InfoRows({ data, isEditing, onChange, isAdmin = false }: InfoRowsProps) {
+  const { settings } = useLogbookDropdownSettings()
+  const categories = settings.fundingTree
+  const category = categories.find((option) => option.value === data.kategoriPendanaan)
   const kategori = data.kategoriPendanaan || 'Rupiah Murni'
   const isPnbp = kategori === 'PNBP'
+  const units = useMemo(() => category?.units ?? [], [category])
+  const selectedUnit = units.find((unit) => unit.value === data.unitPengampuDifa)
+  const unitOptions = units.map((unit) => ({ value: unit.value, label: unit.name }))
+  const programOptions = selectedUnit?.programs ?? []
+  const lockedDfriProgram = programOptions[0]
 
-  // Jaga konsistensi tiap kali masuk mode edit: PNBP -> Unit wajib ORPA, DFRI -> Program wajib SBKU
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Pertahankan aturan khusus pendanaan PNBP dan unit DFRI.
   useEffect(() => {
     if (!isEditing) return
-    if (isPnbp && data.unitPengampuDifa !== 'ORPA') {
-      onChange('unitPengampuDifa', 'ORPA')
+    if (isPnbp) {
+      const requiredUnit = units.find((unit) => unit.value === 'ORPA') ?? units[0]
+      const unitValue = requiredUnit?.value ?? 'ORPA'
+      if (data.unitPengampuDifa !== unitValue) onChange('unitPengampuDifa', unitValue)
+      if (data.programSkemaPendanaan !== '-') onChange('programSkemaPendanaan', '-')
     }
-  }, [isEditing, isPnbp])
+  }, [isEditing, isPnbp, units, data.unitPengampuDifa, data.programSkemaPendanaan, onChange])
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!isEditing) return
-    if (data.unitPengampuDifa === 'DFRI' && data.programSkemaPendanaan !== 'SBKU') {
-      onChange('programSkemaPendanaan', 'SBKU')
+    if (!isPnbp && data.unitPengampuDifa === 'DFRI') {
+      const programValue = lockedDfriProgram?.value ?? 'SBKU'
+      if (data.programSkemaPendanaan !== programValue) onChange('programSkemaPendanaan', programValue)
     }
-  }, [isEditing, data.unitPengampuDifa])
+  }, [isEditing, isPnbp, data.unitPengampuDifa, data.programSkemaPendanaan, lockedDfriProgram, onChange])
 
   const handleKategoriChange = (v: string) => {
     onChange('kategoriPendanaan', v)
     if (v === 'PNBP') {
-      onChange('unitPengampuDifa', 'ORPA')
-      if (data.programSkemaPendanaan === 'SBKU') onChange('programSkemaPendanaan', '')
+      const pnbpUnits = categories.find((option) => option.value === v)?.units ?? []
+      onChange('unitPengampuDifa', (pnbpUnits.find((unit) => unit.value === 'ORPA') ?? pnbpUnits[0])?.value ?? 'ORPA')
+      onChange('programSkemaPendanaan', '-')
+    } else {
+      const nextCategory = categories.find((option) => option.value === v)
+      const firstUnit = nextCategory?.units[0]
+      onChange('unitPengampuDifa', firstUnit?.value ?? '')
+      onChange('programSkemaPendanaan', firstUnit?.programs[0]?.value ?? '')
     }
   }
 
   const handleUnitChange = (v: string) => {
     onChange('unitPengampuDifa', v)
+    const nextUnit = units.find((unit) => unit.value === v)
     if (v === 'DFRI') {
-      onChange('programSkemaPendanaan', 'SBKU')
-    } else if (data.programSkemaPendanaan === 'SBKU') {
-      onChange('programSkemaPendanaan', '')
+      onChange('programSkemaPendanaan', nextUnit?.programs[0]?.value ?? 'SBKU')
+    } else {
+      onChange('programSkemaPendanaan', nextUnit?.programs[0]?.value ?? '')
     }
   }
 
@@ -139,26 +158,29 @@ export function InfoRows({ data, isEditing, onChange, isAdmin = false }: InfoRow
       <PlainSelect
         label="Kategori Pendanaan"
         value={kategori}
-        options={KATEGORI_PENDANAAN}
+        options={categories.map((option) => ({ value: option.value, label: option.name }))}
         isEditing={isEditing}
         onChange={handleKategoriChange}
       />
 
-      <Row label="Unit Pengampu DIFA">
+      <Row label="Unit Pengampu DIPA">
         {isEditing ? (
           isPnbp ? (
-            <LockedField value="ORPA (Organisasi Riset Penerbangan dan Antariksa)" />
+            <LockedField value={units.find((unit) => unit.value === data.unitPengampuDifa)?.name ?? 'ORPA'} />
           ) : (
             <select
-              aria-label="Unit Pengampu DIFA"
+              aria-label="Unit Pengampu DIPA"
               value={data.unitPengampuDifa || ''}
               onChange={(e) => handleUnitChange(e.target.value)}
               className={`w-full p-2 text-sm ${HEADER_INPUT}`}
             >
+              {!unitOptions.some((option) => option.value === data.unitPengampuDifa) && data.unitPengampuDifa && (
+                <option value={data.unitPengampuDifa}>{data.unitPengampuDifa} (lama)</option>
+              )}
               <option value="" disabled>
                 Pilih salah satu
               </option>
-              {UNIT_PENGAMPU_DIFA.map((o) => (
+              {unitOptions.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>
@@ -167,7 +189,7 @@ export function InfoRows({ data, isEditing, onChange, isAdmin = false }: InfoRow
           )
         ) : (
           <span className={`text-slate-800 ${WRAP}`}>
-            {UNIT_PENGAMPU_DIFA.find((o) => o.value === data.unitPengampuDifa)?.label ||
+            {unitOptions.find((o) => o.value === data.unitPengampuDifa)?.label ||
               data.unitPengampuDifa ||
               '-'}
           </span>
@@ -176,8 +198,10 @@ export function InfoRows({ data, isEditing, onChange, isAdmin = false }: InfoRow
 
       <Row label="Program / Skema Pendanaan">
         {isEditing ? (
-          data.unitPengampuDifa === 'DFRI' ? (
-            <LockedField value="SBKU" />
+          isPnbp ? (
+            <LockedField value="-" />
+          ) : data.unitPengampuDifa === 'DFRI' ? (
+            <LockedField value={lockedDfriProgram?.name ?? 'SBKU'} />
           ) : (
             <select
               aria-label="Program / Skema Pendanaan"
@@ -188,18 +212,23 @@ export function InfoRows({ data, isEditing, onChange, isAdmin = false }: InfoRow
               <option value="" disabled>
                 Pilih salah satu
               </option>
-              {PROGRAM_SKEMA_PENDANAAN.map((o) => (
+              {!programOptions.some((option) => option.value === data.programSkemaPendanaan) && data.programSkemaPendanaan && (
+                <option value={data.programSkemaPendanaan}>{data.programSkemaPendanaan} (lama)</option>
+              )}
+              {programOptions.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {o.label}
+                  {o.name}
                 </option>
               ))}
             </select>
           )
         ) : (
           <span className={`text-slate-800 ${WRAP}`}>
-            {data.programSkemaPendanaan === 'SBKU'
-              ? 'SBKU'
-              : PROGRAM_SKEMA_PENDANAAN.find((o) => o.value === data.programSkemaPendanaan)?.label ||
+            {isPnbp
+              ? '-'
+              : data.unitPengampuDifa === 'DFRI'
+              ? lockedDfriProgram?.name ?? 'SBKU'
+              : programOptions.find((o) => o.value === data.programSkemaPendanaan)?.name ||
                 data.programSkemaPendanaan ||
                 '-'}
           </span>

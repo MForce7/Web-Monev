@@ -37,36 +37,47 @@ type RekapPendanaanRow = {
 };
 
 const TABEL = "rekappendanaan";
+const PAGE_SIZE = 50;
 const KOLOM =
   "id, skema, jenis, ketua, judul, pusat_riset, jangka_bulan, dana, nomor_sk, tanggal_sk, status, keterangan, link, link_label";
 
 export async function ambilRekapPendanaan(): Promise<RekapPendanaanRecord[]> {
-  const { data, error } = await supabase
-    .from(TABEL)
-    .select(KOLOM)
-    .order("urutan", { ascending: true })
-    .order("created_at", { ascending: true });
+  const records: RekapPendanaanRecord[] = [];
 
-  if (error) {
-    throw new Error(`Gagal memuat rekap pendanaan: ${error.message}`);
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(TABEL)
+      .select(KOLOM)
+      .order("urutan", { ascending: true })
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+
+    if (error) {
+      throw new Error(`Gagal memuat rekap pendanaan: ${error.message}`);
+    }
+
+    const page = (data ?? []) as unknown as RekapPendanaanRow[];
+    records.push(...page.map((row) => ({
+      id: row.id,
+      skema: row.skema,
+      jenis: row.jenis,
+      ketua: row.ketua,
+      judul: row.judul,
+      pusatRiset: row.pusat_riset,
+      jangkaBulan: row.jangka_bulan,
+      dana: row.dana,
+      nomorSK: row.nomor_sk,
+      tanggalSK: row.tanggal_sk,
+      status: row.status,
+      keterangan: row.keterangan,
+      link: row.link,
+      linkLabel: row.link_label,
+    })));
+    if (page.length < PAGE_SIZE) break;
   }
 
-  return ((data ?? []) as unknown as RekapPendanaanRow[]).map((row) => ({
-    id: row.id,
-    skema: row.skema,
-    jenis: row.jenis,
-    ketua: row.ketua,
-    judul: row.judul,
-    pusatRiset: row.pusat_riset,
-    jangkaBulan: row.jangka_bulan,
-    dana: row.dana,
-    nomorSK: row.nomor_sk,
-    tanggalSK: row.tanggal_sk,
-    status: row.status,
-    keterangan: row.keterangan,
-    link: row.link,
-    linkLabel: row.link_label,
-  }));
+  return records;
 }
 
 export async function simpanSemuaRekapPendanaan(
