@@ -33,6 +33,8 @@ export type OutputStatus = 'Belum Mulai' | 'Berjalan' | 'Selesai' | 'Terlambat'
 export interface Attachment {
   label: string
   url: string
+  storagePath?: string
+  mimeType?: string
 }
 
 /**

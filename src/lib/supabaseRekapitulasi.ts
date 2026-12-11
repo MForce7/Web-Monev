@@ -317,8 +317,8 @@ export async function fetchRekapitulasiBatch(
   if (filters.tampilan === "logbook") {
     const skema = skemaMenu[filters.menu as MenuLogbookRekap];
     if (skema) query.eq("program_skema_pendanaan", skema);
-    if (filters.pusatRiset) query.eq("unit_kerja", filters.pusatRiset);
   }
+  if (filters.pusatRiset) query.eq("unit_kerja", filters.pusatRiset);
   if (filters.bulan?.length) query.in("monthly_reports.bulan", filters.bulan);
 
   const { data, error } = await query.abortSignal(signal);

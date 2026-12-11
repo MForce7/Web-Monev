@@ -13,6 +13,7 @@ import {
 } from "@lib/supabaseRekapitulasi";
 import DataLoading from "@components/DataLoading";
 import { bulanOpsi } from "@config/Datacontoh.ts";
+import { useYear } from "@lib/YearContext";
 
 const logbook = { CFC, RIIM, PRIS } as const; // menu yang memakai dropdown
 const output = { Purwarupa, Model, Publikasi, KI, Paten, "Hak Cipta": HakCipta } as const;
@@ -79,19 +80,18 @@ export default function Rekapitulasi() {
   const [bulan, setBulan] = useState<string | null>(
     () => bulanOpsi[new Date().getMonth()] ?? bulanOpsi[0],
   );
-  const tahunBerjalan = new Date().getFullYear();
-  const [tahun, setTahun] = useState(String(tahunBerjalan));
+  const { year } = useYear();
   const [pusatRiset, setPusatRiset] = useState<string | null>(null);
   const isLogbook = menu in logbook;
   const filterRekap = useMemo<FilterRekapitulasi>(() => ({
     tampilan: isLogbook ? "logbook" : "output",
     menu,
-    tahun: tahun === "semua" ? null : Number(tahun),
+    tahun: year,
     bulan: bulanKeNomor(bulan),
-    pusatRiset: isLogbook && pusatRiset && !pusatRiset.startsWith("Semua")
+    pusatRiset: pusatRiset && !pusatRiset.startsWith("Semua")
       ? pusatRiset
       : null,
-  }), [isLogbook, menu, tahun, bulan, pusatRiset]);
+  }), [isLogbook, menu, year, bulan, pusatRiset]);
 
   const rekapQuery = useInfiniteQuery({
     queryKey: ["rekapitulasi", filterRekap],
@@ -144,14 +144,6 @@ export default function Rekapitulasi() {
     new Set(dataRekap.logbook.map((baris) => baris.pusatRiset).filter(Boolean)),
   ).sort((a, b) => a.localeCompare(b, "id"));
 
-  const opsiTahun = useMemo(() => {
-    const tahunData = [...dataRekap.logbook, ...dataRekap.output]
-      .map((baris) => baris.tahun)
-      .filter((nilai): nilai is number => nilai !== null);
-    return Array.from(new Set([tahunBerjalan, ...tahunData, ...(opsiQuery.data?.tahun ?? [])]))
-      .sort((a, b) => b - a);
-  }, [dataRekap, opsiQuery.data?.tahun, tahunBerjalan]);
-
   const cobaMuatUlang = () => {
     if (rekapQuery.isFetchNextPageError) {
       void rekapQuery.fetchNextPage();
@@ -180,27 +172,13 @@ export default function Rekapitulasi() {
 
           <div className="min-w-0 px-3 pb-4 pt-3 sm:px-4 md:px-6 md:pt-4">
             {(Logbook || Output) && (
-              <div className="mx-auto mb-3 grid w-full max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mx-auto mb-3 grid w-full max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-2">
                 <DropdownBulan value={bulan} onChange={setBulan} />
-                <label className="sr-only" htmlFor="rekap-tahun">Pilih tahun rekapitulasi</label>
-                <select
-                  id="rekap-tahun"
-                  value={tahun}
-                  onChange={(event) => setTahun(event.target.value)}
-                  className="h-9 w-full min-w-0 rounded-[1.1rem] border border-[#dbe6f7] bg-white px-4 text-center text-sm font-bold text-[#1b3560] shadow-[0_4px_12px_rgba(27,63,120,0.14)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2a5aa8]/30"
-                >
-                  <option value="semua">Semua tahun</option>
-                  {opsiTahun.map((nilai) => (
-                    <option key={nilai} value={nilai}>{nilai}</option>
-                  ))}
-                </select>
-                {Logbook && (
-                  <DropdownPusatRiset
-                    value={pusatRiset}
-                    onChange={setPusatRiset}
-                    opsi={[...opsiPusatRiset, "Semua Pusat Riset"]}
-                  />
-                )}
+                <DropdownPusatRiset
+                  value={pusatRiset}
+                  onChange={setPusatRiset}
+                  opsi={[...opsiPusatRiset, "Semua Pusat Riset"]}
+                />
               </div>
             )}
             {opsiQuery.error instanceof Error && (
@@ -235,7 +213,7 @@ export default function Rekapitulasi() {
                 ) : (
                   <>
                     <Logbook
-                      key={`logbook-${menu}-${tahun}-${bulan}-${pusatRiset ?? ""}`}
+                      key={`logbook-${menu}-${year}-${bulan}-${pusatRiset ?? ""}`}
                       bulan={bulan}
                       pusatRiset={pusatRiset}
                       data={dataRekap.logbook}
@@ -273,7 +251,7 @@ export default function Rekapitulasi() {
                 ) : (
                   <>
                     <Output
-                      key={`output-${menu}-${tahun}-${bulan}`}
+                      key={`output-${menu}-${year}-${bulan}-${pusatRiset ?? ""}`}
                       data={dataRekap.output}
                       exportReady={eksporSiap}
                     />

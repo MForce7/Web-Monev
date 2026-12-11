@@ -997,57 +997,22 @@ function LogbookPlaygroundEditor({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900">
-      {/* ====================================================
-          TOP NAVBAR (Sesuai Mockup)
-         ==================================================== */}
-      <header className="h-14 bg-gradient-to-r from-[#f0283c] to-[#ff5a6a] text-white px-6 flex items-center justify-between shadow-md">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-full bg-white/15 ring-1 ring-white/30 flex items-center justify-center font-bold text-xs tracking-tighter text-white">
-            BRIN
-          </div>
-          <span className="text-xs font-semibold tracking-wider text-white/85 uppercase">
-            ORPA Monev
-          </span>
-        </div>
-
-        <nav className="flex items-center gap-8 text-xs font-medium">
-          <button
-            type="button"
-            className="text-white font-bold border-b-2 border-white py-4"
-          >
-            Dashboard
-          </button>
-          <button type="button" className="text-white/85 hover:text-white py-4">
-            Login
-          </button>
-          <button type="button" className="text-white/85 hover:text-white py-4">
-            Logbook
-          </button>
-        </nav>
-
-        <div className="w-7 h-7 rounded-full bg-white/10 border border-white/50 flex items-center justify-center">
-          <div className="w-3.5 h-3.5 rounded-full bg-white/80" />
-        </div>
-      </header>
-
-      {/* ====================================================
-          PAGE TITLE
-         ==================================================== */}
-      <div className="py-5 text-center">
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight">
-          Logbook Playground
-        </h1>
-      </div>
-
+    <div className="mt-16 md:mt-20 w-full min-w-0 bg-slate-50 font-sans text-slate-900">
       {/* ====================================================
           TWO-COLUMN WORKSPACE
          ==================================================== */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <main className="mx-auto grid w-full max-w-[1440px] min-w-0 grid-cols-1 gap-5 px-3 pb-8 pt-6 sm:px-6 lg:grid-cols-12">
+        <header className="lg:col-span-12">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-rose-700">Pengaturan global</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Logbook Playground</h1>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">
+            Kelola pilihan pendanaan, target output, dan status output yang digunakan di seluruh logbook.
+          </p>
+        </header>
         {/* ----------------------------------------------------
             LEFT PANEL: LOGBOOK PREVIEW (5 Columns)
            ---------------------------------------------------- */}
-        <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col shadow-sm">
+        <section className="min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col shadow-sm lg:col-span-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-bold text-slate-800">Logbook Preview</h2>
             <span className="text-[11px] text-slate-500 flex items-center gap-1">
@@ -1247,7 +1212,7 @@ function LogbookPlaygroundEditor({
         {/* ----------------------------------------------------
             RIGHT PANEL: DROP DOWN EDITOR (7 Columns)
            ---------------------------------------------------- */}
-        <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col min-h-[620px] shadow-sm">
+        <section className="min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col min-h-[620px] shadow-sm lg:col-span-7">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-bold text-slate-800">
               {activeEditor === 'pendanaan'

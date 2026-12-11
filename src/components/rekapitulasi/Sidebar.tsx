@@ -305,13 +305,47 @@ export default function Sidebar({ active, onChange, warna = PALET_BAWAAN }: Side
     setBukaId(null);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const grupAktif = GRUP_MENU.find((grup) => (grup.items as readonly string[]).includes(active)) ?? GRUP_MENU[0];
 
   return (
     // HP: bilah penuh di atas konten, 2 grup berjajar. Tablet ke atas (md): kolom di kiri.
     <aside className="relative z-10 w-full shrink-0 bg-white px-3 py-3 shadow-[0_4px_10px_rgba(0,0,0,0.12)] md:w-44 md:py-5 md:shadow-[4px_0_10px_rgba(0,0,0,0.12)]">
       <nav aria-label="Menu rekap">
+        <div className="space-y-2 md:hidden">
+          <div role="group" aria-label="Jenis rekap" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+            {GRUP_MENU.map((grup) => {
+              const dipilih = grup.id === grupAktif.id;
+              return (
+                <button
+                  key={grup.id}
+                  type="button"
+                  aria-pressed={dipilih}
+                  onClick={() => onChange(grup.items[0] ?? active)}
+                  className={`rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
+                    dipilih ? "text-white shadow-sm" : "text-slate-600 hover:bg-white"
+                  }`}
+                  style={dipilih ? { background: warna[grup.id].grad } : undefined}
+                >
+                  {grup.judul}
+                </button>
+              );
+            })}
+          </div>
+          <label className="sr-only" htmlFor="rekap-mobile-submenu">Pilih menu rekap</label>
+          <select
+            id="rekap-mobile-submenu"
+            value={active}
+            onChange={(event) => onChange(event.target.value)}
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2a5aa8]/40"
+          >
+            {grupAktif.items.map((item) => (
+              <option key={item} value={item}>{item === "CFC" ? "SBKU" : item}</option>
+            ))}
+          </select>
+        </div>
+
         {/* md:items-stretch penting: tanpa ini lebar grup jadi 0 di desktop (isinya absolute) */}
-        <ul className="grid grid-cols-2 items-start gap-2 md:flex md:flex-col md:items-stretch md:gap-3">
+        <ul className="hidden grid-cols-2 items-start gap-2 md:flex md:flex-col md:items-stretch md:gap-3">
           {GRUP_MENU.map((g) => (
             <GrupDropdown
               key={g.id}

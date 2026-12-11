@@ -2,6 +2,7 @@
 import { supabase } from './supabase'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import type { MonthData } from '@components/logbook/logbookTable/MonthlyLogTable'
+import { uploadToDrive, deleteFromDrive } from './driveApi'
 
 import {
   BULAN_URUT,
@@ -78,6 +79,7 @@ interface SupportFileRow {
   label: string
   url: string | null
   storage_path: string | null
+  mime_type: string | null
   monthly_report_output_id: string | null
 }
 
@@ -156,7 +158,7 @@ const ACTIVITY_SELECT_QUERY = `
 const MONTHLY_REPORT_SELECT_QUERY = `
   id, activity_id, bulan, uraian, kendala, mitigasi,
   output_jenis, output_judul, output_status, output_capaian,
-  support_files ( kategori, label, url, storage_path, monthly_report_output_id ),
+  support_files ( kategori, label, url, storage_path, mime_type, monthly_report_output_id ),
   monthly_report_outputs ( id, urutan, jenis, judul, status, capaian, keterangan )
 `
 
@@ -223,13 +225,6 @@ export async function updateActivityHeaderInDb(activityId: string, header: Heade
 
 
 export async function updateMonthlyReport(activityId: string, month: MonthData): Promise<void> {
-
-  // debug purpose
-  console.log('[updateMonthlyReport] activityId diterima =', activityId, typeof activityId)
-
-
-
-
   const bulanIndex = BULAN_URUT.findIndex((b) => b === month.bulan)
   if (bulanIndex === -1) {
     throw new Error(`Nama bulan tidak dikenali: "${month.bulan}"`)
@@ -342,8 +337,9 @@ export async function updateMonthlyReport(activityId: string, month: MonthData):
     monthly_report_id: savedReport.id,
     kategori: 'aktivitas' as const,
     label: file.label,
-    url: file.url || null,
-    storage_path: null,
+    url: file.storagePath ? null : file.url || null,
+    storage_path: file.storagePath ?? null,
+    mime_type: file.mimeType ?? null,
   }))
   const outputFiles = outputs.flatMap((output, urutan) => {
     const outputId = outputIdByOrder.get(urutan)
@@ -353,8 +349,9 @@ export async function updateMonthlyReport(activityId: string, month: MonthData):
       monthly_report_output_id: outputId,
       kategori: 'output' as const,
       label: file.label,
-      url: file.url || null,
-      storage_path: null,
+      url: file.storagePath ? null : file.url || null,
+      storage_path: file.storagePath ?? null,
+      mime_type: file.mimeType ?? null,
     }))
   })
 
@@ -366,6 +363,65 @@ export async function updateMonthlyReport(activityId: string, month: MonthData):
 
     if (insertFilesError) throw new Error(insertFilesError.message)
   }
+}
+
+export async function uploadMonthlyReportAttachment(
+  activityId: string,
+  month: MonthData,
+  file: File,
+  kategori: 'aktivitas' | 'output',
+): Promise<Attachment> {
+  const bulanNumber = BULAN_URUT.findIndex((bulan) => bulan === month.bulan) + 1
+  if (bulanNumber === 0) {
+    throw new Error(`Nama bulan tidak dikenali: "${month.bulan}"`)
+  }
+
+  const { data: report, error: reportError } = await supabase
+    .from('monthly_reports')
+    .select('id')
+    .eq('activity_id', activityId)
+    .eq('bulan', bulanNumber)
+    .maybeSingle()
+
+  if (reportError) throw new Error(reportError.message)
+
+  let reportId = report?.id as string | undefined
+  if (!reportId) {
+    const { data: insertedReport, error: insertError } = await supabase
+      .from('monthly_reports')
+      .insert({
+        activity_id: activityId,
+        bulan: bulanNumber,
+        uraian: month.aktivitas.uraian,
+        kendala: month.aktivitas.kendala,
+        mitigasi: month.aktivitas.mitigasi,
+      })
+      .select('id')
+      .single()
+
+    if (insertError) throw new Error(insertError.message)
+    reportId = insertedReport.id
+  }
+  if (!reportId) throw new Error('Laporan bulan tidak berhasil dibuat.')
+
+  const uploaded = await uploadToDrive(file, reportId)
+  const { error: insertError } = await supabase
+    .from('support_files')
+    .insert({
+      monthly_report_id: reportId,
+      kategori,
+      label: file.name,
+      storage_path: uploaded.fileId,
+      mime_type: uploaded.mimeType,
+      bytes: uploaded.bytes,
+    })
+
+  if (insertError) {
+    await deleteFromDrive(uploaded.fileId).catch(() => undefined)
+    throw new Error(insertError.message)
+  }
+
+  return { label: file.name, url: '', storagePath: uploaded.fileId, mimeType: uploaded.mimeType }
 }
 
 
@@ -385,7 +441,12 @@ function toAttachments(
           ? f.monthly_report_output_id === outputId
           : !f.monthly_report_output_id
     })
-    .map((f) => ({ label: f.label, url: f.url ?? f.storage_path ?? '' }))
+    .map((f) => ({
+      label: f.label,
+      url: f.url ?? '',
+      storagePath: f.storage_path ?? undefined,
+      mimeType: f.mime_type ?? undefined,
+    }))
 }
 
 function toMonthOutput(

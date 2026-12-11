@@ -954,24 +954,16 @@ export default function ImportJson() {
                   Unggah file JSON-nya (boleh banyak sekaligus), periksa laporan, lalu simpan.
                 </p>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex sm:justify-end">
                 <TombolGradasi onClick={unduhTemplateJson} className="w-full sm:w-auto">
                   <Ikon d={IKON.unduh} />
                   Unduh Template
                 </TombolGradasi>
-                <a
-                  href={`${import.meta.env.BASE_URL}dummy-logbook-import.json`}
-                  download="contoh-import-logbook.json"
-                  className="flex w-full shrink-0 items-center justify-center gap-2 rounded-full border border-[#9db8e0] bg-white px-4 py-2 text-xs font-bold text-[#1b3560] transition hover:bg-[#f5f8fd] sm:w-auto"
-                >
-                  <Ikon d={IKON.unduh} />
-                  Unduh Contoh Import
-                </a>
               </div>
             </div>
             <p className="border-b border-[#dbe6f7] px-4 py-2 text-xs text-amber-800 sm:px-6">
-              Sebelum menyimpan ke Supabase, ganti nama ketua dan Unit Kerja pada file contoh
-              agar sesuai dengan profil periset yang sudah terdaftar.
+              Pastikan nama ketua dan unit kerja pada data sesuai dengan profil periset yang
+              sudah terdaftar sebelum menyimpan ke Supabase.
             </p>
 
             {/* Prompt AI */}

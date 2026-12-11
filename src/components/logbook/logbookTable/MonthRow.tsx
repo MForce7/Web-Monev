@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { clampPercent, emptyMonth, type Attachment, type MonevMonth, type MonthOutput } from '@/types/monev'
-import { AttachmentEditor, AttachmentList } from './Attachments'
+import { AttachmentEditor, AttachmentList, type UploadFn } from './Attachments'
 import { defaultStatus, hasKeterangan, JENIS_OUTPUT, statusOptions, statusTone } from '@lib/config'
 import { CELL_INPUT, Dash, JenisOptions, PercentInput } from '@lib/shared'
 import { useLogbookDropdownSettings } from '@lib/useLogbookDropdownSettings'
@@ -81,8 +81,22 @@ function TextField({ editing, value, onChange, multiline }: {
     : <input type="text" value={value} onChange={(e) => onChange(e.target.value)} className={CELL_INPUT} />
 }
 
-const Attach = ({ editing, items, onChange }: { editing: boolean; items: Attachment[]; onChange: (n: Attachment[]) => void }) =>
-  editing ? <AttachmentEditor items={items} onChange={onChange} /> : <AttachmentList items={items} />
+const Attach = ({
+  editing,
+  items,
+  onChange,
+  upload,
+  onUploadBusyChange,
+}: {
+  editing: boolean
+  items: Attachment[]
+  onChange: (n: Attachment[]) => void
+  upload?: UploadFn
+  onUploadBusyChange?: (busy: boolean) => void
+}) =>
+  editing
+    ? <AttachmentEditor items={items} onChange={onChange} upload={upload} onUploadBusyChange={onUploadBusyChange} />
+    : <AttachmentList items={items} />
 
 function ProgressRing({ value }: { value: number }) {
   const pct = clampPercent(value)
@@ -116,17 +130,26 @@ function ProgressRing({ value }: { value: number }) {
 
 interface Props {
   month: MonthData
-  onSave: (next: MonthData) => void
+  onSave: (next: MonthData) => void | Promise<void>
   onClear: () => void
   isAdmin?: boolean
+  uploadActivityAttachment?: UploadFn
 }
 
-export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Props) {
+export default function MonthRow({
+  month,
+  onSave,
+  onClear,
+  isAdmin = false,
+  uploadActivityAttachment,
+}: Props) {
   const { settings } = useLogbookDropdownSettings()
   const outputTypes = settings.outputTypes
   const outputTypeNames = outputTypes.map((type) => type.name)
   const [isEditing, setIsEditing] = useState(false)
   const [draft, setDraft] = useState(month)
+  const [attachmentUploading, setAttachmentUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const data = isEditing ? draft : month
   const { aktivitas } = data
@@ -172,7 +195,17 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
   }
 
   const startEdit = () => { setDraft(isAdmin ? month : prepareUserMonth(month, outputTypes)); setIsEditing(true) }
-  const handleSave = () => { onSave(draft); setIsEditing(false) }
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      await onSave(draft)
+      setIsEditing(false)
+    } catch {
+      // The parent displays the save error; keep the draft open for correction/retry.
+    } finally {
+      setSaving(false)
+    }
+  }
   const handleClear = () => window.confirm(`Kosongkan seluruh isian bulan ${month.bulan}?`) && onClear()
 
   const actions: [string, string, () => void, string][] = isEditing
@@ -191,7 +224,7 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
         const cell = `${CELL} border-b ${i === span - 1 ? 'border-slate-200' : 'border-dashed border-slate-300'}` // antar-output putus-putus
 
         return (
-          <tr key={i} className={isEditing ? 'bg-amber-50/40' : 'hover:bg-slate-50/70'}>
+          <tr key={i} className={`relative ${isEditing ? 'z-20 focus-within:z-50 bg-amber-50/40' : 'z-0 hover:bg-slate-50/70'}`}>
             {/* Kolom yang di-merge: hanya di baris pertama */}
             {first && (
               <>
@@ -204,7 +237,13 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
                   </td>
                 ))}
                 <td rowSpan={span} className={merged}>
-                  <Attach editing={isEditing} items={aktivitas.dataDukung} onChange={(dataDukung) => setAktivitas({ dataDukung })} />
+                  <Attach
+                    editing={isEditing}
+                    items={aktivitas.dataDukung}
+                    onChange={(dataDukung) => setAktivitas({ dataDukung })}
+                    upload={uploadActivityAttachment}
+                    onUploadBusyChange={setAttachmentUploading}
+                  />
                 </td>
               </>
             )}
@@ -222,7 +261,7 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
                 </button>
               )}
               {isEditing ? (
-                <select value={out.jenis} onChange={(e) => changeJenis(i, out, e.target.value)} className={CELL_INPUT}>
+                <select value={out.jenis} onChange={(e) => changeJenis(i, out, e.target.value)} className={`${CELL_INPUT} relative z-10 focus:z-50`}>
                   {isAdmin && <option value="">– Pilih –</option>}
                   <JenisOptions current={out.jenis} options={outputTypeNames} />
                 </select>
@@ -244,7 +283,7 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
                     value={out.status}
                     disabled={!out.jenis}
                     onChange={(e) => setOutputAt(i, { status: e.target.value })}
-                    className={CELL_INPUT}
+                    className={`${CELL_INPUT} relative z-10 focus:z-50`}
                   >
                     {isAdmin && <option value="">– Pilih –</option>}
                     {optionsForStatus(outputTypes, out.jenis, out.status)
@@ -295,6 +334,7 @@ export default function MonthRow({ month, onSave, onClear, isAdmin = false }: Pr
                       key={label}
                       type="button"
                       onClick={onClick}
+                      disabled={attachmentUploading || saving}
                       className={`w-full flex items-center justify-center gap-1 px-1.5 py-1 rounded text-[10px] leading-tight font-medium transition ${cls}`}
                     >
                       <i className={`fa-solid ${icon} shrink-0`} /> <span>{label}</span>

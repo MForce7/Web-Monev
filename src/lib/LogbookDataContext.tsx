@@ -41,6 +41,8 @@ export function LogbookDataProvider({ children }: { children: ReactNode }) {
     queryKey: logbookQueryKey,
     enabled,
     staleTime: 30 * 1000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: () => {
       if (!userId) throw new Error('Sesi pengguna tidak tersedia.')
       return fetchProfileWithActivities(userId, role === 'admin' ? year : undefined)

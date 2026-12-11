@@ -49,8 +49,12 @@ export function LogbookDropdownSettingsProvider({ children }: { children: ReactN
   useEffect(() => {
     if (!userId) return
 
+    // Strict Mode and Vite HMR can remount this effect before removeChannel()
+    // finishes. A unique topic prevents supabase.channel() from returning the
+    // still-subscribed channel from the previous effect instance.
+    const connectionId = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)
     const channel = supabase
-      .channel(`logbook-dropdown-settings-${userId}`)
+      .channel(`logbook-dropdown-settings-${userId}-${connectionId}`)
       .on(
         'postgres_changes',
         {

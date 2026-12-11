@@ -4,6 +4,7 @@ import { updateMonthlyReport } from '@lib/supabaseLogbookData'
 import MonthRow, { type MonthData } from './MonthRow'
 import { PrintStyles, WRAP } from '@components/logbook/shared'
 import { GRAD_CARD } from '@config/Warna'
+import { uploadMonthlyReportAttachment } from '@lib/supabaseLogbookData'
 
 export type { MonthData }
 
@@ -38,7 +39,7 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
       } catch (err) {
         setSaveError((err as Error).message)
         setSavingIndex(null)
-        return // gagal simpan ke server -> jangan update tampilan, biar user tahu belum tersimpan
+        throw err // keep the row editor open so the user can retry without losing the draft
       }
       setSavingIndex(null)
     }
@@ -73,10 +74,18 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
         </div>
       )}
 
-      <div className="w-full min-w-0 overflow-hidden">
+      <p className="px-3 py-2 text-xs text-slate-500 lg:hidden no-print">
+        Geser tabel ke samping untuk melihat semua kolom.
+      </p>
+      <div
+        className="w-full min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x"
+        role="region"
+        aria-label="Tabel log progres bulanan"
+        tabIndex={0}
+      >
         <table
           id="mainTable"
-          className="w-full min-w-0 table-fixed border-collapse text-left text-[9px] leading-tight sm:text-[11px]"
+          className="w-full min-w-[1100px] table-fixed border-collapse text-left text-[9px] leading-tight sm:text-[11px] lg:min-w-0"
         >
           <colgroup>
             {WIDTHS_PERCENT.map((width, i) => (
@@ -109,6 +118,11 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
                 onSave={(next) => commit(i, next)}
                 onClear={() => commit(i, emptyMonth(m.bulan))}
                 isAdmin={isAdmin}
+                uploadActivityAttachment={
+                  activityId
+                    ? (file) => uploadMonthlyReportAttachment(activityId, m, file, 'aktivitas')
+                    : undefined
+                }
               />
             ))}
           </tbody>
