@@ -106,14 +106,14 @@ function ProgressRing({ value }: { value: number }) {
     <div
       role="img"
       aria-label={`Capaian ${pct}%`}
-      className="relative mx-auto h-5 w-5 sm:h-8 sm:w-8"
+      className="relative mx-auto h-7 w-7 sm:h-9 sm:w-9"
     >
       <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="18" cy="18" r="15" fill="none" stroke="#e2e8f0" strokeWidth="4" />
+        <circle cx="18" cy="18" r="16" fill="none" stroke="#e2e8f0" strokeWidth="4" />
         <circle
           cx="18"
           cy="18"
-          r="15"
+          r="16"
           fill="none"
           stroke="#10b981"
           strokeWidth="4"
@@ -121,7 +121,7 @@ function ProgressRing({ value }: { value: number }) {
           strokeDasharray={`${(pct / 100) * circumference} ${circumference}`}
         />
       </svg>
-      <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-[6px] font-bold leading-none text-slate-700 sm:text-[9px]">
+      <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center whitespace-nowrap text-[7px] font-bold leading-none text-slate-700 sm:text-[10px]">
         {pct}%
       </span>
     </div>

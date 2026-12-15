@@ -1,5 +1,4 @@
 import { Fragment, useMemo, useState } from "react";
-import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
 import Dropdown from "@components/rekapitulasi/Dropdown.tsx";
 import type { Periset, PusatRiset } from "@/types/periset";
 import rawData from "@data/kelompokriset.json";
@@ -173,8 +172,6 @@ export default function DaftarPeristPage() {
 
   return (
     <div className="mt-20 min-h-screen w-full bg-[#f4f4f4] overflow-hidden" translate="no">
-      <InstansiBar />
-
       <div className="p-6 md:p-8">
         <div className="bg-white rounded-3xl shadow-[0_8px_28px_rgba(0,0,0,0.10)] border border-slate-200 w-full max-w-full min-w-0">
           <div className="p-4 bg-slate-50 border-b border-slate-200 rounded-t-3xl flex flex-wrap items-center gap-3">

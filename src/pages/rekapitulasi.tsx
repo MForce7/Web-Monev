@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Sidebar, { type PaletSidebar } from "@components/rekapitulasi/Sidebar.tsx";
-import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
 import DropdownBulan from "@components/rekapitulasi/DropdownBulan.tsx";
 import DropdownPusatRiset from "@components/rekapitulasi/DropdownPusatRiset.tsx";
 import { CFC, RIIM, PRIS, Purwarupa, Model, Publikasi, KI, Paten, HakCipta } from "@config/Index.ts";
@@ -167,9 +166,6 @@ export default function Rekapitulasi() {
       <div className="flex min-w-0 flex-1 flex-col md:flex-row">
         <Sidebar active={menu} onChange={setMenu} warna={WARNA_SIDEBAR} />
         <main className="min-w-0 flex-1">
-          {/* Bilah instansi: dipakai apa adanya, sama persis dengan Rekap Pendanaan */}
-          <InstansiBar />
-
           <div className="min-w-0 px-3 pb-4 pt-3 sm:px-4 md:px-6 md:pt-4">
             {(Logbook || Output) && (
               <div className="mx-auto mb-3 grid w-full max-w-4xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-2">
