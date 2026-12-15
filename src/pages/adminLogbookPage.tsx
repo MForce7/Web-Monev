@@ -80,7 +80,11 @@ function AdminLogbookPageContent() {
   )
 
   const selectedProfile = profiles.find((p) => p.id === selectedUserId) ?? null
-  const activitiesForYear = activities.filter((activity) => activity.header.tahunPelaksanaan === year)
+  const activitiesForYear = activities.filter((activity) => {
+    const start = activity.header.bulanMulaiPelaksanaan || `${activity.header.tahunPelaksanaan}-01`
+    const end = activity.header.bulanSelesaiPelaksanaan || `${activity.header.tahunPelaksanaan}-12`
+    return start.slice(0, 4) <= String(year) && end.slice(0, 4) >= String(year)
+  })
 
   useEffect(() => {
     if (!selectedUserId) return

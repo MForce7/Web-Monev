@@ -97,6 +97,7 @@ interface MonthlyReportRow {
   id: string
   activity_id: string
   bulan: number
+  tahun: number
   uraian: string
   kendala: string
   mitigasi: string
@@ -120,6 +121,8 @@ interface ActivityRow {
   satuan_kerja: string
   judul_aktivitas: string
   tahun_pelaksanaan: number
+  bulan_mulai_pelaksanaan: string
+  bulan_selesai_pelaksanaan: string
   progres_total: number
   progres_keterangan: string
   status_pelaksanaan: string
@@ -148,7 +151,7 @@ const PROFILE_SELECT_QUERY =
   'id, full_name, unit_kerja, satuan_kerja, role, avatar_file_id, visible_logbook_years'
 
 const ACTIVITY_SELECT_QUERY = `
-  id, nama_ketua, unit_kerja, satuan_kerja, judul_aktivitas, tahun_pelaksanaan,
+  id, nama_ketua, unit_kerja, satuan_kerja, judul_aktivitas, tahun_pelaksanaan, bulan_mulai_pelaksanaan, bulan_selesai_pelaksanaan,
   progres_total, progres_keterangan, status_pelaksanaan,
   kategori_pendanaan, unit_pengampu_difa, program_skema_pendanaan, judul_kontrak,
   target_penerimaan, target_penggunaan, banyak_termin, status_kontrak,
@@ -156,7 +159,7 @@ const ACTIVITY_SELECT_QUERY = `
 `
 
 const MONTHLY_REPORT_SELECT_QUERY = `
-  id, activity_id, bulan, uraian, kendala, mitigasi,
+  id, activity_id, bulan, tahun, uraian, kendala, mitigasi,
   output_jenis, output_judul, output_status, output_capaian,
   support_files ( kategori, label, url, storage_path, mime_type, monthly_report_output_id ),
   monthly_report_outputs ( id, urutan, jenis, judul, status, capaian, keterangan )
@@ -172,6 +175,12 @@ const MONTHLY_REPORT_PAGE_SIZE = DATA_PAGE_SIZE
  * Dipakai saat user klik "Simpan Perubahan" di ActivityHeader.
  */
 export async function updateActivityHeaderInDb(activityId: string, header: HeaderData): Promise<void> {
+  const bulanMulaiPelaksanaan = header.programSkemaPendanaan === 'SBKU'
+    ? `${header.tahunPelaksanaan}-01`
+    : header.bulanMulaiPelaksanaan || `${header.tahunPelaksanaan}-01`
+  const bulanSelesaiPelaksanaan = header.programSkemaPendanaan === 'SBKU'
+    ? `${header.tahunPelaksanaan}-12`
+    : header.bulanSelesaiPelaksanaan || `${header.tahunPelaksanaan}-12`
   const { data: updatedActivity, error: headerError } = await supabase
     .from('activities')
     .update({
@@ -180,12 +189,18 @@ export async function updateActivityHeaderInDb(activityId: string, header: Heade
       satuan_kerja: header.satuanKerja,
       judul_aktivitas: header.judulAktivitas,
       tahun_pelaksanaan: header.tahunPelaksanaan,
+      bulan_mulai_pelaksanaan: `${bulanMulaiPelaksanaan}-01`,
+      bulan_selesai_pelaksanaan: `${bulanSelesaiPelaksanaan}-01`,
       progres_total: clampPercent(header.progresTotal),
       progres_keterangan: header.progresKeterangan,
       status_pelaksanaan: header.statusPelaksanaan,
       kategori_pendanaan: header.kategoriPendanaan,
       unit_pengampu_difa: header.unitPengampuDifa,
-      program_skema_pendanaan: header.programSkemaPendanaan,
+      // Skema PNBP tidak ditampilkan sebagai pilihan (UI menampilkan "-").
+      // Jangan menulis placeholder itu ke kolom yang dibatasi constraint skema.
+      ...(header.kategoriPendanaan === 'PNBP'
+        ? {}
+        : { program_skema_pendanaan: header.programSkemaPendanaan }),
       judul_kontrak: header.judulKontrak,
       target_penerimaan: header.targetPenerimaan,
       target_penggunaan: header.targetPenggunaan,
@@ -230,6 +245,7 @@ export async function updateMonthlyReport(activityId: string, month: MonthData):
     throw new Error(`Nama bulan tidak dikenali: "${month.bulan}"`)
   }
   const bulanNumber = bulanIndex + 1
+  const tahun = month.tahun ?? new Date().getFullYear()
   const outputs = [month.output, ...(month.outputTambahan ?? [])].filter((output) =>
     output.jenis ||
     output.judul ||
@@ -250,6 +266,7 @@ export async function updateMonthlyReport(activityId: string, month: MonthData):
     .select('id')
     .eq('activity_id', activityId)
     .eq('bulan', bulanNumber)
+    .eq('tahun', tahun)
     .limit(2)
 
   if (lookupError) throw new Error(lookupError.message)
@@ -278,7 +295,7 @@ export async function updateMonthlyReport(activityId: string, month: MonthData):
         .single()
     : await supabase
         .from('monthly_reports')
-        .insert({ ...reportPayload, activity_id: activityId, bulan: bulanNumber })
+        .insert({ ...reportPayload, activity_id: activityId, bulan: bulanNumber, tahun })
         .select('id')
         .single()
 
@@ -372,6 +389,7 @@ export async function uploadMonthlyReportAttachment(
   kategori: 'aktivitas' | 'output',
 ): Promise<Attachment> {
   const bulanNumber = BULAN_URUT.findIndex((bulan) => bulan === month.bulan) + 1
+  const tahun = month.tahun ?? new Date().getFullYear()
   if (bulanNumber === 0) {
     throw new Error(`Nama bulan tidak dikenali: "${month.bulan}"`)
   }
@@ -381,6 +399,7 @@ export async function uploadMonthlyReportAttachment(
     .select('id')
     .eq('activity_id', activityId)
     .eq('bulan', bulanNumber)
+    .eq('tahun', tahun)
     .maybeSingle()
 
   if (reportError) throw new Error(reportError.message)
@@ -392,6 +411,7 @@ export async function uploadMonthlyReportAttachment(
       .insert({
         activity_id: activityId,
         bulan: bulanNumber,
+        tahun,
         uraian: month.aktivitas.uraian,
         kendala: month.aktivitas.kendala,
         mitigasi: month.aktivitas.mitigasi,
@@ -499,6 +519,7 @@ function toMonevMonth(bulanIndex: number, rows: MonthlyReportRow[] | undefined):
 
   return {
     bulan,
+    tahun: first.tahun,
     aktivitas: {
       uraian: first.uraian ?? '',
       kendala: first.kendala ?? '',
@@ -517,6 +538,8 @@ function toActivityEntry(row: ActivityRow, monthlyReports: MonthlyReportRow[]): 
     satuanKerja: row.satuan_kerja,
     judulAktivitas: row.judul_aktivitas,
     tahunPelaksanaan: row.tahun_pelaksanaan,
+    bulanMulaiPelaksanaan: String(row.bulan_mulai_pelaksanaan).slice(0, 7),
+    bulanSelesaiPelaksanaan: String(row.bulan_selesai_pelaksanaan).slice(0, 7),
     targetOutputs: (row.target_outputs ?? []).map((t) => ({ jenis: t.jenis, jumlah: t.jumlah })),
     progresTotal: row.progres_total,
     progresKeterangan: row.progres_keterangan,
@@ -531,11 +554,20 @@ function toActivityEntry(row: ActivityRow, monthlyReports: MonthlyReportRow[]): 
     statusKontrak: row.status_kontrak,
   }
 
-  const byBulan = new Map<number, MonthlyReportRow[]>()
+  const byBulan = new Map<string, MonthlyReportRow[]>()
   for (const month of monthlyReports) {
-    byBulan.set(month.bulan, [...(byBulan.get(month.bulan) ?? []), month])
+    const key = `${month.tahun}-${month.bulan}`
+    byBulan.set(key, [...(byBulan.get(key) ?? []), month])
   }
-  const bulanan = BULAN_URUT.map((_, idx) => toMonevMonth(idx, byBulan.get(idx + 1)))
+  const parseIndex = (value: string | null | undefined, fallback: string) => { const [year, month] = (value || fallback).split('-').map(Number); return year * 12 + month - 1 }
+  const start = parseIndex(row.bulan_mulai_pelaksanaan, `${row.tahun_pelaksanaan}-01`)
+  const end = parseIndex(row.bulan_selesai_pelaksanaan, `${row.tahun_pelaksanaan}-12`)
+  const bulanan = Array.from({ length: Math.max(0, Math.min(1200, end - start + 1)) }, (_, offset) => {
+    const serial = start + offset
+    const year = Math.floor(serial / 12)
+    const month = serial % 12 + 1
+    return { ...toMonevMonth(month - 1, byBulan.get(`${year}-${month}`)), tahun: year }
+  })
 
   return { id: row.id, header, bulanan }
 }
@@ -585,7 +617,9 @@ async function fetchActivityRows(
       .order('id', { ascending: true })
 
     if (tahunPelaksanaan !== undefined) {
-      query = query.eq('tahun_pelaksanaan', tahunPelaksanaan)
+      query = query
+        .lte('bulan_mulai_pelaksanaan', `${tahunPelaksanaan}-12-01`)
+        .gte('bulan_selesai_pelaksanaan', `${tahunPelaksanaan}-01-01`)
     }
 
     const { data, error } = await query.range(offset, offset + DATA_PAGE_SIZE - 1)

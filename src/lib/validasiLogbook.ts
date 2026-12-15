@@ -356,6 +356,8 @@ function normEntri(raw: unknown, i: number, tahunDefault: number): HasilEntri {
       })
       return tahunDefault
     })(),
+    bulanMulaiPelaksanaan: str(h.bulanMulaiPelaksanaan) || `${angka(h.tahunPelaksanaan ?? r.tahunPelaksanaan ?? tahunDefault)}-01`,
+    bulanSelesaiPelaksanaan: str(h.bulanSelesaiPelaksanaan) || `${angka(h.tahunPelaksanaan ?? r.tahunPelaksanaan ?? tahunDefault)}-12`,
     targetOutputs,
     ...(adaField('progresTotal') ? { progresTotal: persen(h.progresTotal, 'Progres total', m) } : {}),
     ...(adaField('progresKeterangan') ? { progresKeterangan: str(h.progresKeterangan) } : {}),

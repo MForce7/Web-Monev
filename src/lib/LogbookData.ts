@@ -60,6 +60,8 @@ export function loadHeader(input: unknown = raw): HeaderData {
       Number.isInteger(tahunPelaksanaan) && tahunPelaksanaan >= 2000 && tahunPelaksanaan <= 2100
         ? tahunPelaksanaan
         : new Date().getFullYear(),
+    bulanMulaiPelaksanaan: str(h.bulanMulaiPelaksanaan) || `${num(h.tahunPelaksanaan) || new Date().getFullYear()}-01`,
+    bulanSelesaiPelaksanaan: str(h.bulanSelesaiPelaksanaan) || `${num(h.tahunPelaksanaan) || new Date().getFullYear()}-12`,
     targetOutputs: Array.isArray(h.targetOutputs)
       ? h.targetOutputs.map((t: Obj) => ({ jenis: str(t?.jenis), jumlah: num(t?.jumlah) }))
       : [],

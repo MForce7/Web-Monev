@@ -109,6 +109,10 @@ export function InfoRows({ data, isEditing, onChange, isAdmin = false }: InfoRow
   const unitOptions = units.map((unit) => ({ value: unit.value, label: unit.name }))
   const programOptions = selectedUnit?.programs ?? []
   const lockedDfriProgram = programOptions[0]
+  const tampilPeriode = (value: string | undefined, year: number, month: number) => {
+    const [y, m] = (value || `${year}-${String(month).padStart(2, '0')}`).split('-').map(Number)
+    return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
+  }
 
   // Pertahankan aturan khusus pendanaan PNBP dan unit DFRI.
   useEffect(() => {
@@ -236,7 +240,17 @@ export function InfoRows({ data, isEditing, onChange, isAdmin = false }: InfoRow
       </Row>
 
       <Row label="Tahun Pelaksanaan">
-        {isEditing && isAdmin ? (
+        {data.programSkemaPendanaan !== 'SBKU' ? (
+          isEditing && isAdmin ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-xs text-slate-500">Mulai <input type="month" aria-label="Bulan mulai pelaksanaan" value={data.bulanMulaiPelaksanaan || `${data.tahunPelaksanaan}-01`} onChange={(e) => { onChange('bulanMulaiPelaksanaan', e.target.value); const year = Number(e.target.value.slice(0, 4)); if (year) onChange('tahunPelaksanaan', year) }} className={`p-2 text-sm ${HEADER_INPUT}`} /></label>
+              <span className="text-slate-400">s.d.</span>
+              <label className="text-xs text-slate-500">Selesai <input type="month" aria-label="Bulan selesai pelaksanaan" min={data.bulanMulaiPelaksanaan || undefined} value={data.bulanSelesaiPelaksanaan || `${data.tahunPelaksanaan}-12`} onChange={(e) => onChange('bulanSelesaiPelaksanaan', e.target.value)} className={`p-2 text-sm ${HEADER_INPUT}`} /></label>
+            </div>
+          ) : (
+            <span className={`text-slate-800 ${WRAP}`}>{tampilPeriode(data.bulanMulaiPelaksanaan, data.tahunPelaksanaan, 1)} – {tampilPeriode(data.bulanSelesaiPelaksanaan, data.tahunPelaksanaan, 12)}</span>
+          )
+        ) : isEditing && isAdmin ? (
           <input
             type="number"
             min={2000}

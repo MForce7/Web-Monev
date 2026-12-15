@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { emptyMonth } from '@/types/monev'
 import { updateMonthlyReport } from '@lib/supabaseLogbookData'
 import MonthRow, { type MonthData } from './MonthRow'
@@ -26,6 +26,7 @@ interface Props {
 
 export default function MonthlyLogTable({ activityId, initialData, onSave, isAdmin = false }: Props) {
   const [rows, setRows] = useState(initialData)
+  useEffect(() => setRows(initialData), [initialData])
   const [savingIndex, setSavingIndex] = useState<number | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -55,7 +56,7 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
 
       <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 no-print">
         <h3 className="font-bold text-slate-700 text-sm sm:text-base min-w-0">
-          <i className="fa-solid fa-calendar-days mr-2 text-gov-600" /> Log Progres Bulanan (Januari - Desember)
+          <i className="fa-solid fa-calendar-days mr-2 text-gov-600" /> Log Progres Bulanan
         </h3>
 
         <button
@@ -113,10 +114,10 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
           <tbody id="tableBody">
             {rows.map((m, i) => (
               <MonthRow
-                key={m.bulan}
+                key={`${m.tahun ?? ''}-${m.bulan}`}
                 month={m}
                 onSave={(next) => commit(i, next)}
-                onClear={() => commit(i, emptyMonth(m.bulan))}
+                onClear={() => commit(i, { ...emptyMonth(m.bulan), tahun: m.tahun })}
                 isAdmin={isAdmin}
                 uploadActivityAttachment={
                   activityId

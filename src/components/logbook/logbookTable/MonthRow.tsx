@@ -206,7 +206,8 @@ export default function MonthRow({
       setSaving(false)
     }
   }
-  const handleClear = () => window.confirm(`Kosongkan seluruh isian bulan ${month.bulan}?`) && onClear()
+  const labelBulan = month.tahun ? `${month.bulan} ${month.tahun}` : month.bulan
+  const handleClear = () => window.confirm(`Kosongkan seluruh isian bulan ${labelBulan}?`) && onClear()
 
   const actions: [string, string, () => void, string][] = isEditing
     ? [['Simpan', 'fa-check', handleSave, BTN.primary], ['Tambah Output', 'fa-plus', addOutput, BTN.add], ['Batal', 'fa-xmark', () => setIsEditing(false), BTN.cancel]]
@@ -229,7 +230,7 @@ export default function MonthRow({
             {first && (
               <>
                 <td rowSpan={span} className={`${CELL_BASE} border-b border-slate-200 font-semibold text-slate-800`}>
-                  {data.bulan}
+                  {labelBulan}
                 </td>
                 {TEXT_FIELDS.map((k) => (
                   <td key={k} rowSpan={span} className={merged}>

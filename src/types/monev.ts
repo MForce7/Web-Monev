@@ -11,6 +11,8 @@ export interface HeaderData {
   satuanKerja: string
   judulAktivitas: string
   tahunPelaksanaan: number
+  bulanMulaiPelaksanaan?: string
+  bulanSelesaiPelaksanaan?: string
   targetOutputs: TargetOutput[]
   progresTotal: number
   progresKeterangan: string
@@ -54,6 +56,7 @@ export interface MonthOutput {
 
 export interface MonevMonth {
   bulan: string
+  tahun?: number
   aktivitas: {
     uraian: string
     kendala: string
@@ -165,6 +168,8 @@ export const emptyHeaderData = (): HeaderData => ({
   satuanKerja: '',
   judulAktivitas: '',
   tahunPelaksanaan: new Date().getFullYear(),
+  bulanMulaiPelaksanaan: `${new Date().getFullYear()}-01`,
+  bulanSelesaiPelaksanaan: `${new Date().getFullYear()}-12`,
   targetOutputs: [],
   progresTotal: 0,
   progresKeterangan: '',
