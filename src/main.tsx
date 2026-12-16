@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const Dashboard2 = lazy(() => import('./pages/dashboard_v2.tsx'))
 const LoginPage = lazy(() => import('./pages/loginPage.tsx'))
+const AuthorityPage = lazy(() => import('./pages/authority.tsx'))
 const ResetPasswordPage = lazy(() => import('./pages/resetPassword.tsx'))
 const TestUpload = lazy(() => import('./pages/TestUpload.tsx'))
 const Rekapitulasi = lazy(() => import('./pages/rekapitulasi.tsx'))
@@ -19,6 +20,7 @@ const Formbaru = lazy(() => import('./pages/Formbaru.tsx'))
 const BulkActivityEditor = lazy(() => import('./pages/bulkActivityEditor.tsx'))
 const LogbookRoute = lazy(() => import('./routes/LogbookRoute.tsx'))
 const LogbookPlaygroundRoute = lazy(() => import('./routes/LogbookPlaygroundRoute.tsx'))
+const AuthorityPage2 = lazy(() => import('./pages/art.tsx')) 
 
 import MainLayout from './components/mainLayout.tsx'
 import ProtectedRoute from './components/protectedRoute.tsx'
@@ -59,9 +61,12 @@ const router = createBrowserRouter([
   {
     element: <MainLayout />,
     children: [
-      { path: '/', element: renderPage(Dashboard2) },
-      { path: '/dashboard', element: renderPage(Dashboard2) },
+      // { path: '/', element: renderPage(Dashboard2) },
+      { path: '/', element: renderPage(AuthorityPage2) },
+      // { path: '/dashboard', element: renderPage(Dashboard2) },
+      { path: '/dashboard', element: renderPage(AuthorityPage2) },
       { path: '/daftar-periset', element: renderPage(DaftarPeristPage) },
+      { path: '/authority', element: renderPage(AuthorityPage) },
 
       {
         element: <ProtectedRoute />,

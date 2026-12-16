@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#8b0000">
+<title>Para Creator | Monitoring &amp; Evaluasi</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#19354a;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+body{margin:0;min-width:320px;background:radial-gradient(circle at 2% 140px,#8b00001c,transparent 170px),radial-gradient(circle at 97% 300px,#b89b6630,transparent 190px),linear-gradient(180deg,#f8f7f3 0,#fff 45%,#e5e3df 100%)}
+.page{width:80vw;margin:0 auto;padding:35px 0 60px}
+.hero{position:relative;isolation:isolate;overflow:hidden;height:245px;padding:40px 39px 0;border-radius:20px;color:#fff;background:#8b0000;box-shadow:0 18px 36px #19354a26}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(45deg,transparent 0 33px,#ffffff0b 33px 34px),repeating-linear-gradient(-45deg,transparent 0 33px,#ffffff0b 33px 34px)}
+.ring{position:absolute;z-index:-1;border:1px solid #ffffff24;border-radius:50%}
+.r1{right:0;top:65px;width:235px;height:235px}
+.r2{right:30px;top:105px;width:180px;height:180px}
+.logo{display:block;width:74px;height:35px;padding:4px 5px;background:#fff;object-fit:contain;border-radius:4px}
+.eyebrow{margin:0;font-size:9px;line-height:12px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}
+.hero .eyebrow{margin-top:20px}
+h1{margin:4px 0 0;font-size:38px;line-height:46px;font-weight:700;letter-spacing:-.025em}
+.intro{max-width:410px;margin:8px 0 0;font-size:12px;line-height:20px}
+.cards{position:relative;display:grid;grid-template-columns:217fr 219fr 218fr;gap:12.5px;align-items:start;margin:-24px 20px 0}
+.card{height:235px;margin-top:7px;padding:51px 18px 0;border:1px solid #fff;border-radius:14px;background:linear-gradient(#ffffffe6,#fff 45px);box-shadow:0 10px 22px #19354a17;backdrop-filter:blur(10px)}
+.card.featured{height:234px;margin-top:0;padding-top:19px;border-color:#cdb58c}
+.badge{display:inline-block;padding:0 7px;margin-bottom:15px;border-radius:99px;background:#f7ecec;color:#84323a;font-size:8px;line-height:16px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;vertical-align:top}
+.monogram{display:grid;width:50px;height:50px;place-items:center;border-radius:11px;background:#f6f5f1;font-size:15px;font-weight:800;clear:both}
+.badge+.monogram{background:#8b0000;color:#fff;box-shadow:0 6px 14px #8b000040}
+.role{margin:14px 0 0;color:#b29257;font-size:7.5px;line-height:10px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+.name{margin:4px 0 0;font-size:15px;line-height:20px;font-weight:700}
+.rule{height:1px;margin:15px 0 11px;background:linear-gradient(90deg,#19354a40,#19354a18 60%,transparent)}
+.featured .rule{background:linear-gradient(90deg,#a83d4666,#b89b6655 60%,transparent)}
+.description{margin:0;color:#687684;font-size:9px;line-height:14px}
+.team{display:flex;gap:18px;min-height:122px;margin-top:40px;padding:22px;border:1px solid #fff;border-radius:14px;background:#ffffffb8;box-shadow:0 8px 20px #19354a0d}
+.team-icon{display:grid;flex:0 0 40px;height:40px;margin-top:18px;place-items:center;border-radius:10px;background:#f7ecec;color:#84323a}
+.team .eyebrow{color:#b29257;font-size:7.5px;line-height:10px}
+h2{margin:4px 0 0;font-size:19px;line-height:25px;font-weight:700}
+.team-copy{max-width:480px;margin:4px 0 0;color:#687684;font-size:10px;line-height:18px}
+.footer{padding-top:24px;color:#687684;font-size:9px;line-height:14px;text-align:center}
+.back{display:flex;width:119px;height:27px;margin:12px auto 0;align-items:center;justify-content:center;gap:5px;border-radius:99px;background:#19354a;box-shadow:0 6px 14px #19354a30;color:#fff;font-size:9px;font-weight:700;text-decoration:none}
+.back:hover{background:#122a3c}
+@media(max-width:620px){
+  body{min-width:0}
+  .page{width:100%;padding:16px 12px 40px}
+  .hero{height:auto;padding:28px 22px 48px}
+  h1{font-size:32px;line-height:40px}
+  .ring{display:none}
+  .cards{grid-template-columns:minmax(0,1fr);gap:12px;margin:-24px 10px 0}
+  .card,.card.featured{height:auto;margin:0;padding-bottom:22px}
+  .card:not(.featured){padding-top:22px}
+  .team{gap:14px;margin-top:28px;padding:18px}
+  .team>div{min-width:0}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="hero">
+    <span class="ring r1"></span><span class="ring r2"></span>
+    <!-- <img class="logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEoAAAAjCAIAAAC8SQu0AAAFXUlEQVR4nMVZz28aRxR+g00O5OBLTzl7Z/Et4EpNqv4BUTAOUu85ELBELEtBds5RzjYykg9IjcPBUk6VUgdYR7lXDZVsyCll39D05lMvjlSkFsXbwwvT8ezs8iNAP1nW7Ozs7Pvme2/em4XtAgDAciZzs1C4cesWi0Q8z4O5gDEW9K6QW0PgeefN5rtKpXt8DABsF+DbJ0++3t7+Ajsnx+Q0huG0VPrl6VP2UyZz9+hoFi8YEbNjeHL/PvvjzZsbt2/PYvbRMSOG52/fsr8/fpz6vBNgJgw9b3H0eS+2CgDQb7foMppIRhNJAIhl81M2a1pgbDz1LrYKkp6KWDb3JSRnF35jO+ef331j7J+Y4ey4AUAk5F6/3brYKvSqz1TFlg4qxsG96iF571iYKTfwq0fvI2La0KWDCgWbJmAsm+u3W7QE0UQyiP9euUwN27IAIJ1KqdxcRFcIAEBEzjkDSKdS6uM1x7Ety+ZcHb/uG6P16Op5nscYM+rQqz6jBpFU6OWlW/bbLTlMRd1xUIjPlglRPznZ2NzsIF4ZgIiIxLDmOPmHDzXT1cu9crnuOGqni1i/OgYAFv2m/PX8B38nmd5vt1Ru0USSiEUTyVg2BwC96mGvehhNrGpLAADcsnYePaI2Y2x3f18fwLlcexdxr1xGIbhlGY0hEB9NMRVhsRcEabrMDQAQTazKAUYBAcAVwhUCheggohCoqOcfCQDcshhjQWPSqZRtWZqGGgzqGbf+wa2zaCIZTawCHMJAq69+/hUGWTFkBhSiNAg/aZ96WXcc1bsoRClYgrafnWJxb3+/7jh2gMgGerFsPmgPVCWS6Ldb/faZv1PzT25Zj4tFMtQVolQuu0KoZpEa1K47jjuIVWJotAcGDPfK5bTJRQ3Oqbqcilg2Z+zvVZ/1qoc+ejphBqCJ4HdOm3P6I1vdwYDw5LFTLJKX+m8Z1AOApYOKVqDIXWTQzklKRlfUOxlzhdjY3FT7jOutQqaBwRxDNJSC//dISNVCXkcOeS25alxCJVtc8VtVZwoedXU551q0kFAqHxfRfynj0D/e/4iBHplrLK/UEDc6pApZo029LhlrQt05Kbn5Tae0dv3BBk0dzm0yU0ZE+F6qwRx7fhCfaGL1WnL1n5a+bRihGlFzHETcKRZrjQaFELesDuLCwgJfXuaW9arRAIA457Sd0v8fX778PpNZiccnZqjvnOFV/8VWgSrSofNKnVXUGg0Z/R1EFxGFaLx+DVRDIrpCoPJ/JR73cyOEZwsJw9YSdOQhLB1U+u2zYYGXJ2dWoW4Gsi3LLpkDbM7V9hDrQzVkjBnTei7Een9C88OfHqkcW0+lOq4LjAH5ISIMiHUQ45xTAwAYgIv4+4cPd+/cqTUaNudEQ1PMFeLe2tpvnQ7dUpeDmJurFnnAMd4NP9cZsz9xOK7XyfQOYnx72xUCPK/mOJQAO4iuEPbycgdxxbYBQHS7QMccgEvPA4BIJEKRSWxFt/uq0bj89MkDWFhYkPSkquatxc9BtTgk9tTsr4JcLpNOH9frtm1/7rQsAFgHsDnvIN5bW3MRPQDbthHR5pwC73GxCIPCBbtdepDUjts2AHiXl8AYCqHlRghJ6/7MRqksJOOFnGXnAGKlRWPggci4PUBwxvt/uUFAthj+KYm+tcSy+WgiafxSRg4ZVLXNDUb1xvhSprklReP1B/nFm0n1BdMzeAxcibcrsXdxASPkx6GTBvXMAYFmeF7kvNmc1qQwcjExRYSYcd5sRt5VJtkPQlSaJ8NwM96/eBHpHh+flkrTmlROPQeG4Waclkrvj46Y9uvs0DgcPbpmGoeBk1/9dfZf6oaIDu5o/W4AAAAASUVORK5CYII=" alt="BRIN"> -->
+    <img class="logo" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Logo_of_National_Research_and_Innovation_Agency_of_Indonesia.svg/1920px-Logo_of_National_Research_and_Innovation_Agency_of_Indonesia.svg.png?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail" alt="BRIN">
+    <p class="eyebrow">Tentang aplikasi</p>
+    <h1>Para Creator</h1>
+    <p class="intro">Aplikasi Monitoring &amp; Evaluasi ini hadir berkat ide, keahlian, dan kolaborasi orang-orang di baliknya.</p>
+  </header>
+  <section class="cards" aria-label="Daftar creator aplikasi">
+    <article class="card featured">
+      <span class="badge">★&nbsp; Creator utama</span>
+      <div class="monogram" aria-hidden="true">CU</div>
+      <p class="role">Lead Creator</p>
+      <h2 class="name">Sayid Mahmud<br>Ibadirahman Syah</h2>
+      <div class="rule"></div>
+      <p class="description">Penggagas dan creator utama aplikasi.</p>
+    </article>
+    <article class="card">
+      <div class="monogram" aria-hidden="true">C1</div>
+      <p class="role">Co-Creator</p>
+      <h2 class="name">Nisrina Zalfa Qarirah</h2>
+      <div class="rule"></div>
+      <p class="description">Bagian dari tim creator aplikasi (01).</p>
+    </article>
+    <article class="card">
+      <div class="monogram" aria-hidden="true">C2</div>
+      <p class="role">Co-Creator</p>
+      <h2 class="name">Dini Dwirahayu</h2>
+      <div class="rule"></div>
+      <p class="description">Bagian dari tim creator aplikasi (02).</p>
+    </article>
+  </section>
+  <section class="team" aria-labelledby="team-title">
+    <div class="team-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 21V9l8-6 8 6v12M2 21h20M9 21v-7h6v7M9 10h.01M15 10h.01"/></svg>
+    </div>
+    <div>
+      <p class="eyebrow">Organisasi pendukung</p>
+      <h2 id="team-title">Tim ORPA</h2>
+      <p class="team-copy">Apresiasi untuk Tim Organisasi Riset Penerbangan dan Antariksa (ORPA), BRIN, atas dukungan dan kolaborasi dalam pemanfaatan aplikasi Monitoring &amp; Evaluasi ini.</p>
+    </div>
+  </section>
+  <footer class="footer">
+    Dikembangkan untuk mendukung pemantauan capaian output ORPA – BRIN.
+    <a class="back" href="/dashboard" target="_top">Kembali ke aplikasi <span aria-hidden="true">→</span></a>
+  </footer>
+</main>
+</body>
+</html>
