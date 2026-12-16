@@ -8,6 +8,7 @@ import {
   useKelompokRiset,
   cetakPdf,
   parseFileKelompokRiset,
+  unduhTemplateKelompokRiset,
 } from "@components/kelompokRiset";
 import DataLoading from "@components/DataLoading";
 
@@ -125,6 +126,7 @@ export default function KelompokRisetPage() {
             onBatalEdit={batalEdit}
             onSimpanEdit={simpanEdit}
             onUpdateData={() => setShowImport(true)}
+            onDownloadTemplate={unduhTemplateKelompokRiset}
             onCetak={handleCetak}
           />
 

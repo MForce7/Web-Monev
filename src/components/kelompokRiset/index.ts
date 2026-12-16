@@ -7,6 +7,7 @@ export { useKelompokRiset } from "./hooks/useKelompokRiset";
 
 export { cetakPdf } from "./utils/cetakPdf";
 export { parseFileKelompokRiset } from "./utils/parseImportFile";
+export { unduhTemplateKelompokRiset } from "./utils/unduhTemplateKelompokRiset";
 
 export * from "./types";
 export * from "./constants";

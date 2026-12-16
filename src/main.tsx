@@ -1,23 +1,23 @@
-import { StrictMode, Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import './index.css'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-const Dashboard2 = lazy(() => import('./pages/dashboard_v2.tsx'))
-const LoginPage = lazy(() => import('./pages/loginPage.tsx'))
-const AuthorityPage = lazy(() => import('./pages/authority.tsx'))
-const ResetPasswordPage = lazy(() => import('./pages/resetPassword.tsx'))
+const DashboardV2 = lazy(() => import('./pages/DashboardV2.tsx'))
+const LoginPage = lazy(() => import('./pages/LoginPage.tsx'))
+const AuthorityPage = lazy(() => import('./pages/AuthorityPage.tsx'))
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage.tsx'))
 const TestUpload = lazy(() => import('./pages/TestUpload.tsx'))
-const Rekapitulasi = lazy(() => import('./pages/rekapitulasi.tsx'))
-const AdminLogbookPage = lazy(() => import('./pages/adminLogbookPage.tsx'))
-const Profile = lazy(() => import('./pages/profile.tsx'))
-const ImportJson = lazy(() => import('./pages/importjson.tsx'))
-const RekapPendanaan = lazy(() => import('./pages/Rekappendanaan.tsx'))
-const KelompokRiset = lazy(() => import('./pages/kelompokriset.tsx'))
-const DaftarPeristPage = lazy(() => import('./pages/daftarPeriset.tsx'))
+const Rekapitulasi = lazy(() => import('./pages/Rekapitulasi.tsx'))
+const AdminLogbookPage = lazy(() => import('./pages/AdminLogbookPage.tsx'))
+const Profile = lazy(() => import('./pages/Profile.tsx'))
+const ImportJson = lazy(() => import('./pages/ImportJson.tsx'))
+const RekapPendanaanPage = lazy(() => import('./pages/RekapPendanaanPage.tsx'))
+const KelompokRisetPage = lazy(() => import('./pages/KelompokRisetPage.tsx'))
+const DaftarPerisetPage = lazy(() => import('./pages/DaftarPerisetPage.tsx'))
 const Formbaru = lazy(() => import('./pages/Formbaru.tsx'))
-const BulkActivityEditor = lazy(() => import('./pages/bulkActivityEditor.tsx'))
+const BulkActivityEditor = lazy(() => import('./pages/BulkActivityEditor.tsx'))
 const LogbookRoute = lazy(() => import('./routes/LogbookRoute.tsx'))
 const LogbookPlaygroundRoute = lazy(() => import('./routes/LogbookPlaygroundRoute.tsx'))
 // const AuthorityPage2 = lazy(() => import('./pages/art.tsx')) 
@@ -61,9 +61,9 @@ const router = createBrowserRouter([
   {
     element: <MainLayout />,
     children: [
-      { path: '/', element: renderPage(Dashboard2) },
-      { path: '/dashboard', element: renderPage(Dashboard2) },
-      { path: '/daftar-periset', element: renderPage(DaftarPeristPage) },
+      { path: '/', element: renderPage(DashboardV2) },
+      { path: '/dashboard', element: renderPage(DashboardV2) },
+      { path: '/daftar-periset', element: renderPage(DaftarPerisetPage) },
       { path: '/authority', element: renderPage(AuthorityPage) },
 
       {
@@ -80,8 +80,8 @@ const router = createBrowserRouter([
               { path: '/admin/logbook', element: renderPage(AdminLogbookPage) },
               { path: '/rekapitulasi', element: renderPage(Rekapitulasi) },
               { path: '/importjson', element: renderPage(ImportJson) },
-              { path: '/rekappendanaan', element: renderPage(RekapPendanaan) },
-              { path: '/kelompokriset', element: renderPage(KelompokRiset) },
+              { path: '/rekappendanaan', element: renderPage(RekapPendanaanPage) },
+              { path: '/kelompokriset', element: renderPage(KelompokRisetPage) },
               { path: '/formbaru', element: renderPage(Formbaru) },
               { path: '/admin/bulk-activity-editor', element: renderPage(BulkActivityEditor) },
               { path: '/admin/logbook-playground', element: renderPage(LogbookPlaygroundRoute) },
@@ -111,7 +111,5 @@ const root = (import.meta.hot?.data.root as Root | undefined) ?? createRoot(root
 if (import.meta.hot) import.meta.hot.data.root = root
 
 root.render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+  <App />,
 )

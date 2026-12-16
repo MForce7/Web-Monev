@@ -10,6 +10,7 @@ import {
   restoreBackupActivities,
   saveBackupLocally,
   saveBackupToDrive,
+  activityOverlapsYears,
   type BackupActivity,
   type BackupPreview,
   type LogbookBackupBundle,
@@ -90,6 +91,7 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
   const [showDriveList, setShowDriveList] = useState(false);
   const [driveBackups, setDriveBackups] = useState<DriveBackupSummary[]>([]);
   const [backupBundle, setBackupBundle] = useState<LogbookBackupBundle | null>(null);
+  const [restoreYears, setRestoreYears] = useState<number[]>([]);
   const [previewRows, setPreviewRows] = useState<BackupPreview[]>([]);
   const [choices, setChoices] = useState<Record<string, "incoming" | "current">>({});
   const [fileName, setFileName] = useState("");
@@ -143,7 +145,15 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
     setMessage("");
     setProgress("Mengambil data logbook...");
     try {
-      const bundle = await createBackupBundle(selectedYears, (completed, total) => {
+      const currentYears = await fetchBackupYears();
+      setYears(currentYears);
+      const currentSelection = selectedYears.filter((year) => currentYears.includes(year));
+      if (currentSelection.length !== selectedYears.length) {
+        setSelectedYears(currentSelection);
+        throw new Error("Daftar tahun berubah sejak terakhir diperiksa. Periksa pilihan tahun lalu ulangi backup.");
+      }
+      if (!currentSelection.length) throw new Error("Tidak ada tahun terpilih yang masih memiliki aktivitas.");
+      const bundle = await createBackupBundle(currentSelection, (completed, total) => {
         setProgress(`Menyalin lampiran dari Drive ${completed}/${total}...`);
       });
       if (destination === "local") {
@@ -171,7 +181,15 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
     setMessage("");
     setProgress("Menghapus data tahun terpilih...");
     try {
-      const deleted = await deleteLogbookYears(selectedYears);
+      const currentYears = await fetchBackupYears();
+      setYears(currentYears);
+      const currentSelection = selectedYears.filter((year) => currentYears.includes(year));
+      if (currentSelection.length !== selectedYears.length) {
+        setSelectedYears(currentSelection);
+        throw new Error("Daftar tahun berubah sejak terakhir diperiksa. Periksa pilihan tahun lalu ulangi penghapusan.");
+      }
+      if (!currentSelection.length) throw new Error("Tidak ada tahun terpilih yang masih memiliki aktivitas.");
+      const deleted = await deleteLogbookYears(currentSelection);
       setMessage(`${deleted} aktivitas dan seluruh data logbook turunannya dihapus. Akun dan file Drive tetap disimpan.`);
       setShowDelete(false);
       await refreshYears();
@@ -190,8 +208,12 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
     setMessage("");
     setProgress("Membandingkan backup dengan data saat ini...");
     try {
+      const currentYears = await fetchBackupYears();
+      setYears(currentYears);
+      setSelectedYears((selected) => selected.filter((year) => currentYears.includes(year)));
       const rows = await previewBackupAgainstCurrent(bundle);
       setBackupBundle(bundle);
+      setRestoreYears(bundle.years);
       setPreviewRows(rows);
       setFileName(sourceName);
       setChoices(
@@ -228,6 +250,9 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
     setError("");
     setMessage("");
     try {
+      const currentYears = await fetchBackupYears();
+      setYears(currentYears);
+      setSelectedYears((selected) => selected.filter((year) => currentYears.includes(year)));
       setDriveBackups(await listDriveBackups());
       setShowDriveList(true);
     } catch (reason) {
@@ -256,7 +281,7 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
     setChoices(
       Object.fromEntries(
         previewRows
-          .filter((row) => row.current)
+          .filter((row) => row.current && activityOverlapsYears(row.incoming, restoreYears))
           .map((row) => [row.incoming.id, choice]),
       ),
     );
@@ -265,11 +290,13 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
   const restoreSelected = async () => {
     if (!backupBundle || busy) return;
     const selected = previewRows
+      .filter((row) => activityOverlapsYears(row.incoming, restoreYears))
       .filter((row) => !row.current || choices[row.incoming.id] === "incoming")
       .map((row) => row.incoming);
     if (!selected.length) {
       setShowDriveList(false);
       setBackupBundle(null);
+      setRestoreYears([]);
       setMessage("Tidak ada data backup yang dipilih untuk dipulihkan.");
       return;
     }
@@ -283,6 +310,7 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
       });
       setMessage(`${result.restoredActivities} aktivitas berhasil dipulihkan dari ${fileName}.`);
       setBackupBundle(null);
+      setRestoreYears([]);
       setPreviewRows([]);
       setChoices({});
       onDataChanged?.();
@@ -296,6 +324,8 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
   };
 
   const hasAllYears = years.length > 0 && selectedYears.length === years.length;
+  const previewRowsForRestore = previewRows.filter((row) => activityOverlapsYears(row.incoming, restoreYears));
+  const allRestoreYearsSelected = !!backupBundle && restoreYears.length === backupBundle.years.length;
 
   return (
     <section className="rounded-2xl border border-[#dce5f2] bg-white p-4 shadow-sm sm:p-5">
@@ -305,18 +335,29 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500">
             Pilih tahun untuk backup atau penghapusan. Backup mencakup aktivitas, target, laporan,
             output, dan file lampiran Drive. DOI atau tautan eksternal dipertahankan sebagai tautan;
-            akun periset tidak termasuk. Penghapusan mempertahankan akun serta file Drive.
+            akun periset tidak termasuk. Tahun diambil dari rentang pelaksanaan; aktivitas lintas tahun
+            akan muncul pada setiap tahun yang dicakup. Penghapusan mempertahankan akun serta file Drive.
           </p>
         </div>
-        {years.length > 0 && (
+        <div className="flex shrink-0 flex-wrap items-center gap-3 sm:justify-end">
           <button
             type="button"
-            onClick={() => setSelectedYears(hasAllYears ? [] : years)}
-            className="shrink-0 text-left text-xs font-bold text-[#1f4e8c] hover:underline sm:text-right"
+            onClick={() => void refreshYears()}
+            disabled={loadingYears || busy}
+            className="text-left text-xs font-bold text-slate-600 hover:underline disabled:opacity-50 sm:text-right"
           >
-            {hasAllYears ? "Batal pilih semua" : "Pilih semua tahun"}
+            {loadingYears ? "Memeriksa..." : "Periksa tahun terbaru"}
           </button>
-        )}
+          {years.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelectedYears(hasAllYears ? [] : years)}
+              className="text-left text-xs font-bold text-[#1f4e8c] hover:underline sm:text-right"
+            >
+              {hasAllYears ? "Batal pilih semua" : "Pilih semua tahun"}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="mt-4">
@@ -347,6 +388,11 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
         ) : (
           <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
             Belum ada tahun yang memiliki aktivitas untuk di-backup atau dihapus.
+          </p>
+        )}
+        {!loadingYears && years.length > 0 && (
+          <p className="mt-2 text-[11px] text-slate-500">
+            Tahun terdeteksi dari aktivitas yang tersimpan: {years.join(", ")}.
           </p>
         )}
       </div>
@@ -428,6 +474,10 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
               Data aktivitas, target, laporan bulanan, dan output untuk tahun berikut akan dihapus
               permanen:
             </p>
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Jika rentang satu aktivitas mencakup salah satu tahun terpilih, seluruh aktivitas beserta
+              semua laporan tahunannya akan dihapus.
+            </p>
             <p className="rounded-lg bg-red-50 px-3 py-2 font-bold text-red-800">
               Tahun {selectedYears.slice().sort((a, b) => a - b).join(", ")}
             </p>
@@ -494,6 +544,7 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
           onClose={() => {
             if (busy) return;
             setBackupBundle(null);
+            setRestoreYears([]);
             setPreviewRows([]);
           }}
         >
@@ -505,7 +556,36 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
                 Tahun {backupBundle.years.join(", ")} · {previewRows.length} aktivitas dalam backup ·{" "}
                 {previewRows.filter((row) => row.current).length} konflik dengan data sekarang.
               </p>
-              {previewRows.some((row) => row.current) && (
+              <div className="mt-3 rounded-lg bg-slate-50 p-3">
+                <p className="mb-2 font-bold text-[#1b3560]">Pilih tahun yang akan dipulihkan</p>
+                <div className="flex flex-wrap gap-2">
+                  {backupBundle.years.map((year) => {
+                    const alreadyExists = years.includes(year);
+                    return (
+                      <label key={year} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#1f4e8c]">
+                        <input
+                          type="checkbox"
+                          checked={restoreYears.includes(year)}
+                          onChange={() => setRestoreYears((current) => current.includes(year) ? current.filter((value) => value !== year) : [...current, year].sort((a, b) => b - a))}
+                          disabled={busy}
+                          className="accent-[#1f4e8c]"
+                        />
+                        {year}
+                        <span className={alreadyExists ? "text-amber-700" : "text-emerald-700"}>
+                          {alreadyExists ? "sudah ada" : "tahun baru"}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <p className="text-slate-500">Status mengikuti pemeriksaan aktivitas terbaru di database.</p>
+                  <button type="button" onClick={() => setRestoreYears(allRestoreYearsSelected ? [] : backupBundle.years)} disabled={busy} className="font-bold text-[#1f4e8c] hover:underline disabled:opacity-50">
+                    {allRestoreYearsSelected ? "Batal pilih semua" : "Pilih semua tahun"}
+                  </button>
+                </div>
+              </div>
+              {previewRowsForRestore.some((row) => row.current) && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -527,7 +607,7 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
               )}
             </div>
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
-              {previewRows.map((row) => {
+              {previewRowsForRestore.map((row) => {
                 const incoming = activitySummary(row.incoming);
                 const current = row.current ? activitySummary(row.current) : null;
                 const choice = choices[row.incoming.id] ?? "incoming";
@@ -606,6 +686,7 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
                 onClick={() => {
                   if (busy) return;
                   setBackupBundle(null);
+                  setRestoreYears([]);
                   setPreviewRows([]);
                 }}
                 disabled={busy}
@@ -616,7 +697,7 @@ export function LogbookBackupManager({ onDataChanged }: Props) {
               <button
                 type="button"
                 onClick={() => void restoreSelected()}
-                disabled={busy || previewRows.length === 0}
+                disabled={busy || previewRowsForRestore.length === 0}
                 className="rounded-full bg-[#1f4e8c] px-4 py-2 text-xs font-bold text-white hover:bg-[#173d70] disabled:opacity-50"
               >
                 {busy ? progress || "Memulihkan..." : "Pulihkan pilihan"}

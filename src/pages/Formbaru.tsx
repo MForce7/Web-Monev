@@ -272,16 +272,8 @@ function FormbaruKonten() {
   const modal = isiModal();
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#f2f5fa] pt-20 font-sans text-[#1b3560] sm:pt-24">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#f2f5fa] font-sans text-[#1b3560] mt-23">
       <main className="min-w-0">
-        <div
-          className="flex min-h-[36px] flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-1 text-sm font-bold text-white shadow-[0_4px_10px_rgba(0,0,0,0.12)] sm:min-h-[40px] sm:px-9 sm:text-base"
-          style={{ background: "linear-gradient(90deg, #f0283c 0%, #ff5a6a 100%)" }}
-        >
-          <span>ORPA</span>
-          <span aria-hidden="true" className="hidden h-[18px] w-px bg-white/60 sm:block" />
-          <span className="min-w-0 sm:truncate">Badan Riset dan Inovasi Nasional</span>
-        </div>
 
         <div className="grid gap-4 px-3 py-4 sm:gap-5 sm:px-9 sm:py-6">
           <StorageUsagePanel />

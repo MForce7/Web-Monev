@@ -10,12 +10,13 @@ async function call<T>(payload: Record<string, unknown>): Promise<T> {
   if (!APPS_SCRIPT_URL) throw new Error('VITE_APPS_SCRIPT_URL belum diisi')
 
   const { data: { session } } = await supabase.auth.getSession()
-  if (!session) throw new Error('Silakan login dulu')
+  const publicSupabaseAction = ['supabase_status', 'supabase_restore'].includes(String(payload.action))
+  if (!session && !publicSupabaseAction) throw new Error('Silakan login dulu')
 
   const res = await fetch(APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ ...payload, token: session.access_token }),
+    body: JSON.stringify({ ...payload, ...(session ? { token: session.access_token } : {}) }),
   })
   const json = (await res.json()) as T | ApiError
   if ((json as ApiError).ok === false) {
@@ -86,6 +87,18 @@ function bytesToBase64(bytes: Uint8Array) {
 
 export async function fetchDriveStorageUsage() {
   return call<DriveStorageUsage>({ action: 'usage' })
+}
+
+export type SupabaseProjectStatus = 'ACTIVE' | 'INACTIVE' | 'COMING_UP' | 'PAUSING' | 'RESTORING' | 'UNKNOWN' | string
+
+export async function fetchSupabaseProjectStatus() {
+  return call<{ ok: true; status: SupabaseProjectStatus }>({ action: 'supabase_status' })
+}
+
+export async function setSupabaseProjectActive(active: boolean) {
+  return call<{ ok: true; status: SupabaseProjectStatus }>({
+    action: active ? 'supabase_restore' : 'supabase_pause',
+  })
 }
 
 export async function uploadDriveBackupPart(

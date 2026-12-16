@@ -12,9 +12,11 @@ export const kunci4 = "w-[var(--unit-w)] min-w-[var(--unit-w)] max-w-[var(--unit
 export const stickyBody1 = `sticky left-0 z-10 ${kunci1}`;
 export const stickyBody2 = `sticky left-[var(--no-w)] z-10 ${kunci2}`;
 export const stickyBody3 = `sticky left-[calc(var(--no-w)+var(--nama-w))] z-10 ${kunci3}`;
+export const responsiveStickyBody3 = `md:sticky md:left-[calc(var(--no-w)+var(--nama-w))] md:z-10 ${kunci3}`;
 export const stickyBody4 = `sticky left-[calc(var(--no-w)+var(--nama-w)+var(--judul-w))] z-10 ${kunci4}`;
 
 export const stickyHead1 = `sticky left-0 z-20 ${kunci1}`;
 export const stickyHead2 = `sticky left-[var(--no-w)] z-20 ${kunci2}`;
 export const stickyHead3 = `sticky left-[calc(var(--no-w)+var(--nama-w))] z-20 ${kunci3}`;
+export const responsiveStickyHead3 = `md:sticky md:left-[calc(var(--no-w)+var(--nama-w))] md:z-20 ${kunci3}`;
 export const stickyHead4 = `sticky left-[calc(var(--no-w)+var(--nama-w)+var(--judul-w))] z-20 ${kunci4}`;

@@ -1,5 +1,5 @@
 
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 
 import ModalPortal from "@components/ModalPortal";
 import TombolGradasi from "@components/importjson/TombolGradasi";
@@ -11,8 +11,36 @@ import {
   type OpsiExcel,
   type PerisetImport,
 } from "@lib/excelPeriset";
+import { fetchDriveStorageUsage } from "@lib/driveApi";
+import { supabase } from "@lib/supabase";
+import { clearTemporaryResearcherImport, formatTemporaryExpiry, loadTemporaryResearcherImport, saveTemporaryResearcherImport } from "@lib/temporaryResearcherImport";
 
 const MAKS_GALAT_TAMPIL = 15;
+const DATABASE_LIMIT_BYTES = 500 * 1024 ** 2;
+const DRIVE_IMPORT_BYTES = 0;
+
+function formatBytes(bytes: number) {
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${bytes} B`;
+}
+
+async function checkImportCapacity(data: PerisetImport[]) {
+  const [database, drive] = await Promise.all([
+    supabase.functions.invoke<{ usedBytes: number | string }>("storage-usage"),
+    fetchDriveStorageUsage(),
+  ]);
+  if (database.error) throw database.error;
+  const usedBytes = Number(database.data?.usedBytes);
+  if (!Number.isSafeInteger(usedBytes) || usedBytes < 0) throw new Error("Ukuran database Supabase tidak valid.");
+  const estimateBytes = Math.ceil(new TextEncoder().encode(JSON.stringify(data)).byteLength * 1.5);
+  return {
+    estimateBytes,
+    databaseAvailableBytes: Math.max(0, DATABASE_LIMIT_BYTES - usedBytes),
+    driveAvailableBytes: drive.availableBytes,
+    canSave: estimateBytes <= DATABASE_LIMIT_BYTES - usedBytes && DRIVE_IMPORT_BYTES <= drive.availableBytes,
+  };
+}
 
 type HasilImportDb = {
   total: number;
@@ -59,6 +87,36 @@ export function ImportExcelModal({
   const [galat, setGalat] = useState("");
   const [hasilSimpan, setHasilSimpan] =
     useState<HasilImportDb | null>(null);
+  const [capacity, setCapacity] = useState<Awaited<ReturnType<typeof checkImportCapacity>> | null>(null);
+  const [checkingCapacity, setCheckingCapacity] = useState(false);
+  const [capacityError, setCapacityError] = useState("");
+  const [temporaryExpiry, setTemporaryExpiry] = useState<number | null>(null);
+  const [temporaryMessage, setTemporaryMessage] = useState("");
+  const [storedTemporary, setStoredTemporary] = useState(() => loadTemporaryResearcherImport());
+
+  useEffect(() => {
+    if (!temporaryExpiry) return;
+    const timeout = window.setTimeout(() => {
+      clearTemporaryResearcherImport();
+      setStoredTemporary(null);
+      setTemporaryExpiry(null);
+      setTemporaryMessage("Data sementara sudah dihapus karena masa berlakunya habis.");
+    }, Math.max(0, temporaryExpiry - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [temporaryExpiry]);
+
+  const refreshCapacity = async (data: PerisetImport[]) => {
+    setCheckingCapacity(true);
+    setCapacity(null);
+    setCapacityError("");
+    try {
+      setCapacity(await checkImportCapacity(data));
+    } catch (error) {
+      setCapacityError(error instanceof Error ? error.message : "Gagal memeriksa kapasitas penyimpanan.");
+    } finally {
+      setCheckingCapacity(false);
+    }
+  };
 
   // =========================================================
   // MEMBACA FILE EXCEL
@@ -76,12 +134,17 @@ export function ImportExcelModal({
     setHasil(null);
     setHasilSimpan(null);
     setGalat("");
+    setCapacity(null);
+    setCapacityError("");
 
     setMembaca(true);
 
     try {
       const hasilParse = await parseExcelPeriset(file, opsi);
       setHasil(hasilParse);
+      if (hasilParse.galat.length === 0 && hasilParse.periset.length > 0) {
+        void refreshCapacity(hasilParse.periset);
+      }
     } catch (err) {
       const pesan =
         err instanceof Error
@@ -108,6 +171,8 @@ export function ImportExcelModal({
     !!hasil &&
     hasil.galat.length === 0 &&
     hasil.periset.length > 0 &&
+    capacity?.canSave === true &&
+    !checkingCapacity &&
     !menyimpan &&
     !membaca;
 
@@ -124,6 +189,11 @@ export function ImportExcelModal({
     setGalat("");
 
     try {
+      const latestCapacity = await checkImportCapacity(hasil.periset);
+      setCapacity(latestCapacity);
+      if (!latestCapacity.canSave) {
+        throw new Error("Kuota penyimpanan berubah dan tidak lagi cukup. Data belum dikirim; simpan sementara atau kosongkan ruang lalu periksa ulang.");
+      }
       const hasilApi = await onSimpan(hasil.periset);
 
       // Jangan menganggap semua akun berhasil jika
@@ -156,6 +226,18 @@ export function ImportExcelModal({
       setGalat(pesan);
     } finally {
       setMenyimpan(false);
+    }
+  };
+
+  const simpanSementara = () => {
+    if (!hasil || hasil.galat.length || !hasil.periset.length) return;
+    try {
+      const expiry = saveTemporaryResearcherImport(hasil.periset);
+      setTemporaryExpiry(expiry);
+      setStoredTemporary({ data: hasil.periset, expiresAt: expiry });
+      setTemporaryMessage("Data tersimpan sementara di browser ini dan akan dihapus setelah masa berlaku habis.");
+    } catch {
+      setTemporaryMessage("Penyimpanan sementara gagal. Ruang browser mungkin tidak cukup.");
     }
   };
 
@@ -340,6 +422,29 @@ export function ImportExcelModal({
                     <b>{jumlahAktivitas}</b>.
                   </p>
 
+                  {(checkingCapacity || capacityError || capacity) && (
+                    <div className={`rounded-lg border px-3 py-2 text-xs ${capacity?.canSave ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+                      {checkingCapacity ? "Memeriksa kapasitas Supabase dan Google Drive…" : capacityError ? `Pemeriksaan kapasitas gagal: ${capacityError}` : capacity && (
+                        <>
+                          <p className="font-bold">Perkiraan tambahan database: {formatBytes(capacity.estimateBytes)} (termasuk cadangan 50%).</p>
+                          <p>Sisa kuota Supabase: {formatBytes(capacity.databaseAvailableBytes)} dari 500 MB.</p>
+                          <p>Google Drive: kebutuhan impor ini 0 byte; ruang tersedia {formatBytes(capacity.driveAvailableBytes)}.</p>
+                          {!capacity.canSave && <p className="mt-1 font-bold">Kuota tidak cukup untuk impor. Simpan sementara di browser atau kosongkan ruang lalu periksa ulang.</p>}
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {storedTemporary && !hasil && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+                      <span>Ada {storedTemporary.data.length} akun sementara (kedaluwarsa {formatTemporaryExpiry(storedTemporary.expiresAt)}).</span>
+                      <button type="button" className="font-bold underline" onClick={() => {
+                        setHasil({ periset: storedTemporary.data, galat: [], jumlahBaris: storedTemporary.data.length });
+                        setTemporaryExpiry(storedTemporary.expiresAt);
+                        void refreshCapacity(storedTemporary.data);
+                      }}>Pulihkan data</button>
+                    </div>
+                  )}
+
                   {/* VALIDASI PARSER */}
                   {hasil.galat.length > 0 && (
                     <div
@@ -432,6 +537,11 @@ export function ImportExcelModal({
                       </table>
                     </div>
                   )}
+                  {hasil.periset.length > 0 && !capacity && !checkingCapacity && (
+                    <button type="button" onClick={() => void refreshCapacity(hasil.periset)} className="w-fit text-xs font-bold text-[#1f4e8c] underline">
+                      Periksa kapasitas lagi
+                    </button>
+                  )}
 
                   <p className="text-xs text-slate-500">
                     Akun dengan email yang sudah terdaftar akan
@@ -445,6 +555,7 @@ export function ImportExcelModal({
                         Tidak ditemukan akun yang dapat diimpor.
                       </p>
                     )}
+                  {temporaryMessage && <p role="status" className="text-xs text-indigo-800">{temporaryMessage}{temporaryExpiry ? ` Berlaku sampai ${formatTemporaryExpiry(temporaryExpiry)}.` : ""}</p>}
                 </>
               )}
             </div>
@@ -464,6 +575,11 @@ export function ImportExcelModal({
           </div>
         ) : (
           <div className="flex flex-col-reverse gap-2 border-t border-[#dbe6f7] bg-[#f5f8fd] px-4 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-6">
+            {hasil && hasil.galat.length === 0 && hasil.periset.length > 0 && (
+              <button type="button" onClick={simpanSementara} disabled={menyimpan} className="rounded-full border border-indigo-300 px-4 py-2.5 text-[13px] font-bold text-indigo-800 hover:bg-indigo-50 disabled:opacity-50">
+                Simpan sementara (24 jam)
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
