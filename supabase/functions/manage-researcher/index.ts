@@ -239,6 +239,7 @@ type ImportOutput = {
 };
 type ImportMonth = {
   bulan: string;
+  tahun?: number;
   aktivitas: {
     uraian: string;
     kendala: string;
@@ -255,6 +256,8 @@ type ImportEntry = {
     satuanKerja: string;
     judulAktivitas: string;
     tahunPelaksanaan: number;
+    bulanMulaiPelaksanaan?: string;
+    bulanSelesaiPelaksanaan?: string;
     targetOutputs: TargetPayload[];
     progresTotal?: number;
     progresKeterangan?: string;
@@ -375,6 +378,7 @@ function parseImportEntry(value: unknown, index: number): ImportEntry {
 
     return {
       bulan,
+      ...(Number.isInteger(Number(month.tahun)) ? { tahun: Number(month.tahun) } : {}),
       aktivitas: {
         uraian: text(aktivitas.uraian),
         kendala: text(aktivitas.kendala),
@@ -393,6 +397,8 @@ function parseImportEntry(value: unknown, index: number): ImportEntry {
       satuanKerja: text(header.satuanKerja),
       judulAktivitas: text(header.judulAktivitas),
       tahunPelaksanaan,
+      ...(hasHeaderField("bulanMulaiPelaksanaan") ? { bulanMulaiPelaksanaan: text(header.bulanMulaiPelaksanaan) } : {}),
+      ...(hasHeaderField("bulanSelesaiPelaksanaan") ? { bulanSelesaiPelaksanaan: text(header.bulanSelesaiPelaksanaan) } : {}),
       targetOutputs,
       ...(hasHeaderField("progresTotal")
         ? { progresTotal: percentage(header.progresTotal, `Progres total data ke-${index + 1}`) }
@@ -517,6 +523,12 @@ async function simpanImportLogbook(
 
   const profile = profileMatches[0];
   const judul = header.judulAktivitas;
+  const bulanMulaiPelaksanaan = header.programSkemaPendanaan === "SBKU"
+    ? `${header.tahunPelaksanaan}-01`
+    : header.bulanMulaiPelaksanaan || `${header.tahunPelaksanaan}-01`;
+  const bulanSelesaiPelaksanaan = header.programSkemaPendanaan === "SBKU"
+    ? `${header.tahunPelaksanaan}-12`
+    : header.bulanSelesaiPelaksanaan || `${header.tahunPelaksanaan}-12`;
   let activity: Record<string, unknown> | null = null;
 
   if (gabung && judul) {
@@ -542,6 +554,8 @@ async function simpanImportLogbook(
     satuan_kerja: header.satuanKerja || profile.satuan_kerja || "",
     judul_aktivitas: judul || String(activity?.judul_aktivitas ?? ""),
     tahun_pelaksanaan: header.tahunPelaksanaan,
+    bulan_mulai_pelaksanaan: `${bulanMulaiPelaksanaan}-01`,
+    bulan_selesai_pelaksanaan: `${bulanSelesaiPelaksanaan}-01`,
     progres_total: header.progresTotal ?? Number(activity?.progres_total ?? 0),
     progres_keterangan: header.progresKeterangan ?? String(activity?.progres_keterangan ?? ""),
     status_pelaksanaan: header.statusPelaksanaan ?? String(activity?.status_pelaksanaan ?? "Persiapan"),
@@ -603,6 +617,7 @@ async function simpanImportLogbook(
     for (const month of entry.bulanan) {
       if (!isFilledMonth(month)) continue;
       const bulan = BULAN.indexOf(month.bulan) + 1;
+      const tahunBulan = month.tahun ?? header.tahunPelaksanaan;
       const outputs = [month.output, ...month.outputTambahan].filter(isFilledOutput);
 
       const { data: reports, error: reportLookupError } = await adminClient
@@ -610,6 +625,7 @@ async function simpanImportLogbook(
         .select("id")
         .eq("activity_id", activityId)
         .eq("bulan", bulan)
+        .eq("tahun", tahunBulan)
         .limit(2);
       if (reportLookupError) throw new Error(reportLookupError.message);
       if ((reports ?? []).length > 1) {
@@ -620,6 +636,7 @@ async function simpanImportLogbook(
       const reportPayload = {
         activity_id: activityId,
         bulan,
+        tahun: tahunBulan,
         uraian: month.aktivitas.uraian,
         kendala: month.aktivitas.kendala,
         mitigasi: month.aktivitas.mitigasi,

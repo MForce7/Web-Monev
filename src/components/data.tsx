@@ -1,7 +1,6 @@
 // import { useState } from "react";
 // import Navbar from "../components/navbar";
 // import Sidebar from "../components/data/Sidebar";
-// import InstansiBar from "../components/data/InstansiBar";
 // import DropdownBulan from "../components/data/DropdownBulan";
 // import DropdownPusatRiset from "../components/data/DropdownPusatRiset";
 // import { CFC, RIIM, PRIS, Purwarupa, Model, Publikasi, KI, Paten, HakCipta } from "../config/Index.ts";
@@ -23,7 +22,6 @@
 //       <div className="flex flex-1">
 //         <Sidebar active={menu} onChange={setMenu} />
 //         <main className="flex-1">
-//           <InstansiBar />
 //           <div className="p-6 md:p-8">
 //             {Logbook ? (
 //               <>

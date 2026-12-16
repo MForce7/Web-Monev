@@ -15,8 +15,19 @@ const BULAN_URUT = [
 ]
 
 /** Bangun 12 baris kosong (Jan–Des) sebagai fallback kalau parent tidak mengirim data */
-function buildDefaultMonths(): MonthData[] {
-  return BULAN_URUT.map((bulan) => emptyMonth(bulan))
+function buildDefaultMonths(header: HeaderData): MonthData[] {
+  if (header.programSkemaPendanaan === 'SBKU') return BULAN_URUT.map((bulan) => ({ ...emptyMonth(bulan), tahun: header.tahunPelaksanaan }))
+  const parse = (value: string | undefined, fallback: string) => {
+    const [year, month] = (value || fallback).split('-').map(Number)
+    return year * 12 + month - 1
+  }
+  const start = parse(header.bulanMulaiPelaksanaan, `${header.tahunPelaksanaan}-01`)
+  const end = parse(header.bulanSelesaiPelaksanaan, `${header.tahunPelaksanaan}-12`)
+  if (end < start || end - start > 1199) return []
+  return Array.from({ length: end - start + 1 }, (_, index) => {
+    const serial = start + index
+    return { ...emptyMonth(BULAN_URUT[serial % 12]), tahun: Math.floor(serial / 12) }
+  })
 }
 
 interface Props {
@@ -49,7 +60,7 @@ export default function ActivityHeader({
   const monthlyData =
     initialMonthlyData && initialMonthlyData.length > 0
       ? initialMonthlyData
-      : buildDefaultMonths()
+      : buildDefaultMonths(initialData)
 
   // Mengubah field informasi utama
   const setField = <K extends keyof HeaderData>(
@@ -108,6 +119,14 @@ export default function ActivityHeader({
   }
 
   const handleSave = async () => {
+    if (draft.programSkemaPendanaan !== 'SBKU') {
+      const start = draft.bulanMulaiPelaksanaan || `${draft.tahunPelaksanaan}-01`
+      const end = draft.bulanSelesaiPelaksanaan || `${draft.tahunPelaksanaan}-12`
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(start) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(end) || start > end) {
+        setSaveError('Rentang Tahun Pelaksanaan tidak valid. Pastikan bulan selesai sama atau setelah bulan mulai.')
+        return
+      }
+    }
     setSaving(true)
     setSaveError(null)
     try {
@@ -284,7 +303,7 @@ export default function ActivityHeader({
           <div className="w-full min-w-0 mt-0 sm:mt-2">
             <MonthlyLogTable
               activityId={activityId}
-              initialData={monthlyData}
+              initialData={buildDefaultMonths(data).map((month) => monthlyData.find((savedMonth) => savedMonth.bulan === month.bulan && (savedMonth.tahun ?? initialData.tahunPelaksanaan) === month.tahun) ?? month)}
               onSave={onMonthlySave}
               isAdmin={isAdmin}
             />

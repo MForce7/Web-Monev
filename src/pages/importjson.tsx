@@ -8,7 +8,6 @@ import {
   type DragEvent,
 } from "react";
 
-import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
 import ModalPortal from "@components/ModalPortal";
 import Badge, { WARNA_BADGE } from "@components/importjson/Badge";
 import Langkah from "@components/importjson/Langkah";
@@ -941,37 +940,27 @@ export default function ImportJson() {
       translate="no"
     >
       <main className="min-w-0">
-        <InstansiBar />
-
         <div className="flex min-w-0 flex-col gap-5 px-3 py-4 sm:px-6 sm:py-6 lg:px-9">
           <section className="min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_6px_18px_rgba(27,63,120,0.14)] sm:rounded-[18px]">
             {/* Judul kartu */}
-            <div className="flex flex-col gap-3 border-b border-[#dbe6f7] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div className="min-w-0">
+            <div className="flex flex-col gap-3 border-b border-[#dbe6f7] px-4 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-5 sm:px-6">
+              <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-extrabold sm:text-xl">Import logbook dari JSON</h2>
-                <p className="text-xs text-slate-500 sm:text-[13px]">
+                <p className="mt-1 text-xs leading-relaxed text-slate-500 [overflow-wrap:anywhere] sm:text-[13px]">
                   Excel dikonversi AI menjadi JSON (semua ketua tim, satu bulan per prompt).
                   Unggah file JSON-nya (boleh banyak sekaligus), periksa laporan, lalu simpan.
                 </p>
               </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <TombolGradasi onClick={unduhTemplateJson} className="w-full sm:w-auto">
+              <div className="flex shrink-0 sm:justify-end">
+                <TombolGradasi onClick={unduhTemplateJson} className="w-full whitespace-nowrap sm:w-auto">
                   <Ikon d={IKON.unduh} />
                   Unduh Template
                 </TombolGradasi>
-                <a
-                  href={`${import.meta.env.BASE_URL}dummy-logbook-import.json`}
-                  download="contoh-import-logbook.json"
-                  className="flex w-full shrink-0 items-center justify-center gap-2 rounded-full border border-[#9db8e0] bg-white px-4 py-2 text-xs font-bold text-[#1b3560] transition hover:bg-[#f5f8fd] sm:w-auto"
-                >
-                  <Ikon d={IKON.unduh} />
-                  Unduh Contoh Import
-                </a>
               </div>
             </div>
             <p className="border-b border-[#dbe6f7] px-4 py-2 text-xs text-amber-800 sm:px-6">
-              Sebelum menyimpan ke Supabase, ganti nama ketua dan Unit Kerja pada file contoh
-              agar sesuai dengan profil periset yang sudah terdaftar.
+              Pastikan nama ketua dan unit kerja pada data sesuai dengan profil periset yang
+              sudah terdaftar sebelum menyimpan ke Supabase.
             </p>
 
             {/* Prompt AI */}

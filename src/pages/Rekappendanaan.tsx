@@ -4,7 +4,6 @@ import type { UserOptions } from "jspdf-autotable";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import DataLoading from "@components/DataLoading";
 import ModalPortal from "@components/ModalPortal";
-import InstansiBar from "@components/rekapitulasi/InstansiBar.tsx";
 import Dropdown from "@components/rekapitulasi/Dropdown.tsx";
 import ImportRekapPendanaanModal from "@components/rekapitulasi/ImportRekapPendanaanModal";
 import TombolPanahGulir from "@components/TombolPanahGulir";
@@ -1209,7 +1208,6 @@ export default function RekapPendanaanPage() {
   return (
     // overflow-x-hidden (bukan overflow-hidden) supaya dropdown tidak terpotong; mt-16 di HP, mt-20 dari md
     <div className="mt-16 md:mt-20 min-h-screen w-full bg-[#f4f4f4] overflow-x-hidden" translate="no">
-      <InstansiBar />
       <div className="p-3 sm:p-6 md:p-8">
         {memuat ? (
           <DataLoading

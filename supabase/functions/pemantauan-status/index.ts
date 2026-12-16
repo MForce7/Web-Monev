@@ -43,6 +43,7 @@ type SupportFileKategoriRow = { kategori: "aktivitas" | "output" };
 
 type MonthlyReportRow = {
   bulan: number;
+  tahun: number;
   uraian: string | null;
   output_jenis: string | null;
   output_judul: string | null;
@@ -56,6 +57,8 @@ type ActivityRow = {
   nama_ketua: string | null;
   unit_kerja: string | null;
   judul_aktivitas: string | null;
+  bulan_mulai_pelaksanaan: string;
+  bulan_selesai_pelaksanaan: string;
   monthly_reports: MonthlyReportRow[] | null;
 };
 
@@ -100,12 +103,15 @@ function toIsi(row: MonthlyReportRow | undefined): Record<string, unknown> | und
   };
 }
 
-function toBarisPantau(row: ActivityRow) {
-  const byBulan = new Map((row.monthly_reports ?? []).map((report) => [report.bulan, report]));
+function toBarisPantau(row: ActivityRow, year: number) {
+  const byBulan = new Map((row.monthly_reports ?? []).filter((report) => report.tahun === year).map((report) => [report.bulan, report]));
   const bulan: Record<string, Sel> = {};
 
   BULAN.forEach((namaBulan, index) => {
-    bulan[namaBulan] = periksaIsi(toIsi(byBulan.get(index + 1)));
+    const date = `${year}-${String(index + 1).padStart(2, "0")}-01`;
+    if (date >= row.bulan_mulai_pelaksanaan.slice(0, 10) && date <= row.bulan_selesai_pelaksanaan.slice(0, 10)) {
+      bulan[namaBulan] = periksaIsi(toIsi(byBulan.get(index + 1)));
+    }
   });
 
   return {
@@ -157,14 +163,15 @@ Deno.serve(async (req) => {
       const { data, error } = await adminClient
         .from("activities")
         .select(`
-          id, nama_ketua, unit_kerja, judul_aktivitas,
+          id, nama_ketua, unit_kerja, judul_aktivitas, bulan_mulai_pelaksanaan, bulan_selesai_pelaksanaan,
           monthly_reports (
-            bulan, uraian,
+            bulan, tahun, uraian,
             output_jenis, output_judul, output_status, output_capaian,
             support_files ( kategori )
           )
         `)
-        .eq("tahun_pelaksanaan", year)
+        .lte("bulan_mulai_pelaksanaan", `${year}-12-01`)
+        .gte("bulan_selesai_pelaksanaan", `${year}-01-01`)
         .order("nama_ketua", { ascending: true })
         .order("id", { ascending: true })
         .range(offset, offset + PAGE_SIZE - 1);
@@ -176,7 +183,7 @@ Deno.serve(async (req) => {
       if (page.length < PAGE_SIZE) break;
     }
 
-    return response({ success: true, year, data: rows.map(toBarisPantau) });
+    return response({ success: true, year, data: rows.map((row) => toBarisPantau(row, year)) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Terjadi kesalahan pada server.";
     console.error("pemantauan-status error:", error);

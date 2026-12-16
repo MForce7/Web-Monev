@@ -1,17 +1,18 @@
-import { createContext, useContext, useRef, useState, type MouseEvent } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { Attachment } from '@/types/monev'
 import { CELL_INPUT, Dash, WRAP } from '@lib/shared'
 import crossIcon from '@assets/icons/cross.png'
+import { fetchDriveFile, openDriveFile } from '@lib/driveApi'
 
-const MAX_MB = 5
+const MAX_MB = 10
 
-export type UploadFn = (file: File) => Promise<string>
+export type UploadFn = (file: File) => Promise<Attachment>
 
 /** Bawaan: file jadi data URL (tersimpan di data, tanpa server) */
 export const readAsDataUrl: UploadFn = (file) =>
   new Promise((resolve, reject) => {
     const r = new FileReader()
-    r.onload = () => resolve(String(r.result))
+    r.onload = () => resolve({ label: file.name, url: String(r.result) })
     r.onerror = () => reject(r.error)
     r.readAsDataURL(file)
   })
@@ -39,22 +40,62 @@ const Thumb = ({ url, alt, className = '' }: { url: string; alt: string; classNa
   <img src={url} alt={alt} className={`max-h-16 max-w-full rounded border border-slate-200 object-cover ${className}`} />
 )
 
+function DriveImageThumb({ fileId, alt, className = '' }: { fileId: string; alt: string; className?: string }) {
+  const [url, setUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    let objectUrl: string | null = null
+    fetchDriveFile(fileId).then(({ blob }) => {
+      if (cancelled) return
+      objectUrl = URL.createObjectURL(blob)
+      setUrl(objectUrl)
+    }).catch(() => {
+      if (!cancelled) setUrl(null)
+    })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [fileId])
+
+  return url
+    ? <Thumb url={url} alt={alt} className={className} />
+    : <span className="mb-1 inline-flex h-10 items-center text-[10px] text-slate-400">Memuat pratinjau gambar…</span>
+}
+
+const isImageAttachment = (item: Attachment) =>
+  Boolean(item.mimeType?.startsWith('image/')) ||
+  isImageUrl(item.url) ||
+  /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(item.label)
+
 /** Mode lihat */
 export function AttachmentList({ items }: { items: Attachment[] }) {
   if (!items.length) return <Dash />
   return (
     <ul className="space-y-1 min-w-0">
       {items.map((it, i) => {
-        const file = isFileUrl(it.url)
+        const file = Boolean(it.storagePath) || isFileUrl(it.url)
         const name = it.label || (file ? 'Berkas' : it.url)
         return (
           <li key={`${it.label}-${i}`} className="min-w-0">
-            {isImageUrl(it.url) && <Thumb url={it.url} alt={name} className="mb-1" />}
+            {isImageAttachment(it) && (it.storagePath
+              ? <DriveImageThumb fileId={it.storagePath} alt={name} className="mb-1" />
+              : <Thumb url={it.url} alt={name} className="mb-1" />)}
             <a
-              href={it.url}
+              href={it.storagePath ? '#' : it.url}
               target="_blank"
               rel="noreferrer"
-              onClick={file ? (e) => openFile(it.url, e) : undefined}
+              onClick={
+                it.storagePath
+                  ? (e) => {
+                      e.preventDefault()
+                      void openDriveFile(it.storagePath!).catch(() => undefined)
+                    }
+                  : file
+                    ? (e) => openFile(it.url, e)
+                    : undefined
+              }
               className={`text-gov-600 hover:underline inline-flex items-start gap-1 max-w-full ${WRAP}`}
             >
               <i className={`fa-solid ${file ? 'fa-file' : 'fa-paperclip'} text-[10px] mt-0.5 shrink-0`} />
@@ -70,8 +111,19 @@ export function AttachmentList({ items }: { items: Attachment[] }) {
 const BTN = 'text-[11px] px-2 py-1 rounded font-medium transition flex items-center gap-1'
 
 /** Mode edit: tambah link atau upload file/gambar (bisa banyak sekaligus) */
-export function AttachmentEditor({ items, onChange }: { items: Attachment[]; onChange: (next: Attachment[]) => void }) {
-  const upload = useContext(UploadContext)
+export function AttachmentEditor({
+  items,
+  onChange,
+  upload: uploadOverride,
+  onUploadBusyChange,
+}: {
+  items: Attachment[]
+  onChange: (next: Attachment[]) => void
+  upload?: UploadFn
+  onUploadBusyChange?: (busy: boolean) => void
+}) {
+  const contextUpload = useContext(UploadContext)
+  const upload = uploadOverride ?? contextUpload
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -82,29 +134,36 @@ export function AttachmentEditor({ items, onChange }: { items: Attachment[]; onC
   const handleFiles = async (files: FileList | null) => {
     if (!files?.length) return
     setBusy(true)
+    onUploadBusyChange?.(true)
     setError('')
     const added: Attachment[] = []
     const failed: string[] = []
 
     for (const f of Array.from(files)) {
       if (f.size > MAX_MB * 1024 * 1024) { failed.push(`${f.name} (melebihi ${MAX_MB} MB)`); continue }
-      try { added.push({ label: f.name, url: await upload(f) }) }
-      catch { failed.push(`${f.name} (gagal diunggah)`) }
+      try { added.push(await upload(f)) }
+      catch (err) {
+        const reason = err instanceof Error ? err.message : String(err)
+        failed.push(`${f.name} (${reason || 'gagal diunggah'})`)
+      }
     }
 
     if (added.length) onChange([...items, ...added])
-    if (failed.length) setError(`Tidak bisa diunggah: ${failed.join(', ')}`)
+    if (failed.length) setError(`Tidak bisa diunggah: ${failed.join('; ')}`)
     if (fileRef.current) fileRef.current.value = '' // izinkan pilih file yang sama lagi
     setBusy(false)
+    onUploadBusyChange?.(false)
   }
 
   return (
     <div className="space-y-2 min-w-0">
       {items.map((it, i) => {
-        const file = isFileUrl(it.url)
+        const file = Boolean(it.storagePath) || isFileUrl(it.url)
         return (
           <div key={i} className="space-y-1 p-1 border border-slate-200 rounded bg-white min-w-0">
-            {file && isImageUrl(it.url) && <Thumb url={it.url} alt={it.label} />}
+            {file && isImageAttachment(it) && (it.storagePath
+              ? <DriveImageThumb fileId={it.storagePath} alt={it.label} />
+              : <Thumb url={it.url} alt={it.label} />)}
             <input
               type="text"
               value={it.label}

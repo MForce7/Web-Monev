@@ -1,11 +1,12 @@
 import { StrictMode, Suspense, lazy, type ComponentType, type LazyExoticComponent } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import './index.css'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const Dashboard2 = lazy(() => import('./pages/dashboard_v2.tsx'))
 const LoginPage = lazy(() => import('./pages/loginPage.tsx'))
+const AuthorityPage = lazy(() => import('./pages/authority.tsx'))
 const ResetPasswordPage = lazy(() => import('./pages/resetPassword.tsx'))
 const TestUpload = lazy(() => import('./pages/TestUpload.tsx'))
 const Rekapitulasi = lazy(() => import('./pages/rekapitulasi.tsx'))
@@ -19,6 +20,7 @@ const Formbaru = lazy(() => import('./pages/Formbaru.tsx'))
 const BulkActivityEditor = lazy(() => import('./pages/bulkActivityEditor.tsx'))
 const LogbookRoute = lazy(() => import('./routes/LogbookRoute.tsx'))
 const LogbookPlaygroundRoute = lazy(() => import('./routes/LogbookPlaygroundRoute.tsx'))
+// const AuthorityPage2 = lazy(() => import('./pages/art.tsx')) 
 
 import MainLayout from './components/mainLayout.tsx'
 import ProtectedRoute from './components/protectedRoute.tsx'
@@ -62,6 +64,7 @@ const router = createBrowserRouter([
       { path: '/', element: renderPage(Dashboard2) },
       { path: '/dashboard', element: renderPage(Dashboard2) },
       { path: '/daftar-periset', element: renderPage(DaftarPeristPage) },
+      { path: '/authority', element: renderPage(AuthorityPage) },
 
       {
         element: <ProtectedRoute />,
@@ -103,7 +106,11 @@ export function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(
+const rootElement = document.getElementById('root')!
+const root = (import.meta.hot?.data.root as Root | undefined) ?? createRoot(rootElement)
+if (import.meta.hot) import.meta.hot.data.root = root
+
+root.render(
   <StrictMode>
     <App />
   </StrictMode>,

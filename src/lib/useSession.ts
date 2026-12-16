@@ -15,7 +15,11 @@ export function useSession() {
       setLoading(false)
     })
     const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
-      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+      // A SIGNED_IN event can be emitted again when another tab refreshes the
+      // same session. Clearing here evicts the active logbook queries and makes
+      // the page appear to reload on focus. User-scoped query keys isolate
+      // accounts; clear cached data when the session ends.
+      if (event === 'SIGNED_OUT') {
         queryClient.clear()
       }
       setSession(newSession)

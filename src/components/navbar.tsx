@@ -201,6 +201,8 @@ export default function Navbar() {
   const [adminOpen, setAdminOpen] = useState(false); // dropdown admin (desktop)
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false); // accordion admin (mobile)
   const [signingOut, setSigningOut] = useState(false);
+  const profileTapRef = useRef({ count: 0, lastTap: 0 });
+  const easterEggTriggeredRef = useRef(false);
 
   const navRef = useRef<HTMLElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -330,7 +332,25 @@ export default function Navbar() {
       <button
         ref={buttonRef}
         type="button"
+        onClickCapture={() => {
+          const now = Date.now();
+          const taps = profileTapRef.current;
+          taps.count = now - taps.lastTap > 2500 ? 1 : taps.count + 1;
+          taps.lastTap = now;
+          if (taps.count >= 10) {
+            taps.count = 0;
+            easterEggTriggeredRef.current = true;
+            sessionStorage.setItem("authority-easter-egg-unlocked", "true");
+            navigate("/authority");
+          }
+        }}
         onClick={() => {
+          if (easterEggTriggeredRef.current) {
+            easterEggTriggeredRef.current = false;
+            setOpen(false);
+            setMobileOpen(false);
+            return;
+          }
           setOpen((v) => !v);
           setMobileOpen(false);
         }}

@@ -149,6 +149,23 @@ export default function KelompokRisetTable({
 }: Props) {
   const { ref, cek, kiri, kanan } = useScrollHint();
   const bisaScroll = kiri || kanan;
+  const [barisBaru, setBarisBaru] = useState<string | null>(null);
+  const elemenBarisBaru = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!barisBaru || !modeEdit) {
+      setBarisBaru(null);
+      return;
+    }
+    const elemen = elemenBarisBaru.current;
+    if (!elemen) return;
+    elemen.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  }, [barisBaru, tampil, modeEdit]);
+
+  const tambahPeriset = (pi: number, ki: number, jumlahAnggota: number) => {
+    setBarisBaru(`${pi}-${ki}-${jumlahAnggota}`);
+    onTambah(pi, ki);
+  };
 
   /** Handler input periset: ubah(pi, ki, ai, "nama") -> (event) => onUpdate(...) */
   const ubah =
@@ -210,7 +227,8 @@ export default function KelompokRisetTable({
                     {k.anggota.map((a) => (
                       <li
                         key={`${p.pi}-${k.ki}-${a.ai}`}
-                        className="px-3 py-2.5 text-xs text-[#1b3560]"
+                        ref={a.ai === k.anggota.length - 1 && barisBaru === `${p.pi}-${k.ki}-${a.ai}` ? (node) => { elemenBarisBaru.current = node; } : undefined}
+                        className={`px-3 py-2.5 text-xs text-[#1b3560] transition-colors ${barisBaru === `${p.pi}-${k.ki}-${a.ai}` ? "border-y-2 border-blue-500 bg-blue-50" : ""}`}
                       >
                         {modeEdit ? (
                           <div className="space-y-2">
@@ -290,7 +308,7 @@ export default function KelompokRisetTable({
                     <div className="border-t border-slate-100 p-2">
                       <button
                         type="button"
-                        onClick={() => onTambah(p.pi, k.ki)}
+                        onClick={() => tambahPeriset(p.pi, k.ki, k.anggota.length)}
                         className={`${BTN_BIRU} w-full`}
                       >
                         + Tambah periset
@@ -383,7 +401,7 @@ export default function KelompokRisetTable({
                                   onChange={(e) => onUbahNamaKelompok(p.pi, k.ki, e.target.value)}
                                 />
                                 <div className="flex flex-wrap gap-1.5">
-                                  <button type="button" onClick={() => onTambah(p.pi, k.ki)} className={BTN_BIRU}>
+                                  <button type="button" onClick={() => tambahPeriset(p.pi, k.ki, k.anggota.length)} className={BTN_BIRU}>
                                     + Tambah periset
                                   </button>
                                   <button type="button" onClick={() => onHapusKelompok(p.pi, k.ki)} className={BTN_MERAH}>
@@ -416,7 +434,11 @@ export default function KelompokRisetTable({
                       return (
                         <Fragment key={`${p.pi}-${k.ki}`}>
                           {k.anggota.map((a, i) => (
-                            <tr key={`${p.pi}-${k.ki}-${a.ai}`} className="transition-colors hover:bg-[#eef3fb]">
+                            <tr
+                              key={`${p.pi}-${k.ki}-${a.ai}`}
+                              ref={barisBaru === `${p.pi}-${k.ki}-${a.ai}` ? (node) => { elemenBarisBaru.current = node; } : undefined}
+                              className={`transition-colors hover:bg-[#eef3fb] ${barisBaru === `${p.pi}-${k.ki}-${a.ai}` ? "outline outline-2 outline-blue-500 outline-offset-[-2px] bg-blue-50" : ""}`}
+                            >
                               {i === 0 && selKelompok(k.anggota.length)}
 
                               <td className={TD_CLASS}>

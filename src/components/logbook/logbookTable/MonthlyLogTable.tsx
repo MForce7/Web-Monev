@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { emptyMonth } from '@/types/monev'
 import { updateMonthlyReport } from '@lib/supabaseLogbookData'
 import MonthRow, { type MonthData } from './MonthRow'
 import { PrintStyles, WRAP } from '@components/logbook/shared'
 import { GRAD_CARD } from '@config/Warna'
+import { uploadMonthlyReportAttachment } from '@lib/supabaseLogbookData'
 
 export type { MonthData }
 
@@ -25,6 +26,7 @@ interface Props {
 
 export default function MonthlyLogTable({ activityId, initialData, onSave, isAdmin = false }: Props) {
   const [rows, setRows] = useState(initialData)
+  useEffect(() => setRows(initialData), [initialData])
   const [savingIndex, setSavingIndex] = useState<number | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -38,7 +40,7 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
       } catch (err) {
         setSaveError((err as Error).message)
         setSavingIndex(null)
-        return // gagal simpan ke server -> jangan update tampilan, biar user tahu belum tersimpan
+        throw err // keep the row editor open so the user can retry without losing the draft
       }
       setSavingIndex(null)
     }
@@ -54,7 +56,7 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
 
       <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 no-print">
         <h3 className="font-bold text-slate-700 text-sm sm:text-base min-w-0">
-          <i className="fa-solid fa-calendar-days mr-2 text-gov-600" /> Log Progres Bulanan (Januari - Desember)
+          <i className="fa-solid fa-calendar-days mr-2 text-gov-600" /> Log Progres Bulanan
         </h3>
 
         <button
@@ -73,10 +75,18 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
         </div>
       )}
 
-      <div className="w-full min-w-0 overflow-hidden">
+      <p className="px-3 py-2 text-xs text-slate-500 lg:hidden no-print">
+        Geser tabel ke samping untuk melihat semua kolom.
+      </p>
+      <div
+        className="w-full min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x"
+        role="region"
+        aria-label="Tabel log progres bulanan"
+        tabIndex={0}
+      >
         <table
           id="mainTable"
-          className="w-full min-w-0 table-fixed border-collapse text-left text-[9px] leading-tight sm:text-[11px]"
+          className="w-full min-w-[1100px] table-fixed border-collapse text-left text-[9px] leading-tight sm:text-[11px] lg:min-w-0"
         >
           <colgroup>
             {WIDTHS_PERCENT.map((width, i) => (
@@ -104,11 +114,16 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
           <tbody id="tableBody">
             {rows.map((m, i) => (
               <MonthRow
-                key={m.bulan}
+                key={`${m.tahun ?? ''}-${m.bulan}`}
                 month={m}
                 onSave={(next) => commit(i, next)}
-                onClear={() => commit(i, emptyMonth(m.bulan))}
+                onClear={() => commit(i, { ...emptyMonth(m.bulan), tahun: m.tahun })}
                 isAdmin={isAdmin}
+                uploadActivityAttachment={
+                  activityId
+                    ? (file) => uploadMonthlyReportAttachment(activityId, m, file, 'aktivitas')
+                    : undefined
+                }
               />
             ))}
           </tbody>

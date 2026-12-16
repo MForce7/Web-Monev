@@ -59,7 +59,7 @@ export default function Dropdown({
 
   return (
     // Wrapper menjaga tinggi tetap 36px, panel melebar ke bawah tanpa menggeser isi halaman
-    <div ref={ref} className="relative h-9 min-w-0">
+    <div ref={ref} className={`relative h-9 min-w-0 ${open ? 'z-50' : 'z-10'}`}>
       <div className="absolute inset-x-0 top-0 z-30 overflow-hidden rounded-[1.1rem] border border-[#dbe6f7] bg-white shadow-[0_4px_12px_rgba(27,63,120,0.14)]">
         <button
           type="button"

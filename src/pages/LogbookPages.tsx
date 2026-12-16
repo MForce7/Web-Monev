@@ -11,8 +11,16 @@ export default function LogbookPage() {
 
   const visibleYears = profile?.visibleLogbookYears ?? globalLogbookYears
   const visibleActivities = profile?.role === 'admin'
-    ? activities.filter((activity) => activity.header.tahunPelaksanaan === year)
-    : activities.filter((activity) => visibleYears.includes(activity.header.tahunPelaksanaan))
+    ? activities.filter((activity) => {
+        const start = activity.header.bulanMulaiPelaksanaan || `${activity.header.tahunPelaksanaan}-01`
+        const end = activity.header.bulanSelesaiPelaksanaan || `${activity.header.tahunPelaksanaan}-12`
+        return start.slice(0, 4) <= String(year) && end.slice(0, 4) >= String(year)
+      })
+    : activities.filter((activity) => {
+        const start = Number((activity.header.bulanMulaiPelaksanaan || `${activity.header.tahunPelaksanaan}-01`).slice(0, 4))
+        const end = Number((activity.header.bulanSelesaiPelaksanaan || `${activity.header.tahunPelaksanaan}-12`).slice(0, 4))
+        return visibleYears.some((visibleYear) => visibleYear >= start && visibleYear <= end)
+      })
 
   if (loading) {
     return <DataLoading label="Memuat data logbook..." />

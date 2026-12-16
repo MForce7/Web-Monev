@@ -263,8 +263,64 @@ function ProfileContent({ user }: { user: User }) {
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoNotice, setPhotoNotice] = useState<NoticeState | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const emailConfirmationStarted = useRef(false)
 
   const stockUrl = pickStockPhoto(user.id)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('email_change_confirmation') !== '1' || emailConfirmationStarted.current) {
+      return
+    }
+
+    emailConfirmationStarted.current = true
+    let cancelled = false
+
+    ;(async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke('email-change', {
+          body: { action: 'confirm' },
+        })
+        if (cancelled) return
+
+        if (error || data?.ok !== true) {
+          setEmailNotice({
+            type: 'err',
+            text: 'Konfirmasi perubahan email gagal: ' + (data?.error ?? error?.message ?? 'respons server tidak valid'),
+          })
+          return
+        }
+
+        const { error: refreshError } = await supabase.auth.refreshSession()
+        if (cancelled) return
+
+        params.delete('email_change_confirmation')
+        const query = params.toString()
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${window.location.pathname}${query ? `?${query}` : ''}`,
+        )
+        setEmailNotice({
+          type: 'ok',
+          text: refreshError
+            ? `Email berhasil diubah menjadi ${data.email}. Muat ulang halaman untuk memperbarui tampilan.`
+            : `Email berhasil diubah menjadi ${data.email}.`,
+        })
+      } catch (err) {
+        if (!cancelled) {
+          setEmailNotice({
+            type: 'err',
+            text: 'Konfirmasi perubahan email gagal: ' + errorMessage(err),
+          })
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   /* ---- 1. Muat profil milik user yang sedang login ---- */
   useEffect(() => {
@@ -376,19 +432,25 @@ function ProfileContent({ user }: { user: User }) {
 
     setEmailSaving(true)
     try {
-      const { error } = await supabase.auth.updateUser(
-        { email },
-        { emailRedirectTo: `${window.location.origin}/profile` },
-      )
-      if (error) {
-        setEmailNotice({ type: 'err', text: 'Permintaan perubahan email gagal: ' + error.message })
+      const { data, error } = await supabase.functions.invoke('email-change', {
+        body: {
+          action: 'request',
+          newEmail: email,
+          redirectTo: `${window.location.origin}/profile?email_change_confirmation=1`,
+        },
+      })
+      if (error || data?.ok !== true) {
+        setEmailNotice({
+          type: 'err',
+          text: 'Permintaan perubahan email gagal: ' + (data?.error ?? error?.message ?? 'respons server tidak valid'),
+        })
         return
       }
 
       setNewEmail('')
       setEmailNotice({
         type: 'ok',
-        text: `Permintaan dikirim. Setujui perubahan dari email lama dan konfirmasi alamat baru (${email}); email akun berubah setelah keduanya dikonfirmasi.`,
+        text: `Link konfirmasi dikirim ke email lama (${user.email}). Buka link tersebut untuk mengganti email menjadi ${email}.`,
       })
     } catch (err) {
       setEmailNotice({ type: 'err', text: 'Permintaan perubahan email gagal: ' + errorMessage(err) })
@@ -698,7 +760,7 @@ function ProfileContent({ user }: { user: User }) {
               </h2>
               <p className="mt-1 text-sm leading-6 text-stone-500">
                 Email saat ini: <span className="font-medium text-stone-700">{user.email}</span>.
-                Persetujuan perubahan akan dikirim ke email lama dan email baru.
+                Link persetujuan akan dikirim ke email lama saja.
               </p>
             </div>
             <form onSubmit={onRequestEmailChange} className="space-y-4" aria-label="Ganti email">

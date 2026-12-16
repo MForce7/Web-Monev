@@ -217,7 +217,7 @@ export default function BulkActivityEditor() {
   if (loading) return <DataLoading label="Memuat daftar akun periset..." />;
 
   return (
-    <main className="mx-auto mt-16 min-h-[calc(100vh-4rem)] max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+    <main className="mx-auto mt-16 md:mt-20 min-h-[calc(100vh-4rem)] max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <header className="mb-8">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-red">
           Pengelolaan data
