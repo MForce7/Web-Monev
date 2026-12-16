@@ -42,6 +42,8 @@ export interface BackupActivity extends JsonRecord {
   owner_id: string;
   judul_aktivitas: string;
   tahun_pelaksanaan: number;
+  bulan_mulai_pelaksanaan?: string;
+  bulan_selesai_pelaksanaan?: string;
   target_outputs: JsonRecord[];
   monthly_reports: BackupReport[];
 }
@@ -72,6 +74,17 @@ function requiredArray<T>(value: unknown, label: string, guard: (item: unknown) 
 
 function hasArray<T>(value: unknown, guard: (item: unknown) => item is T): value is T[] {
   return Array.isArray(value) && value.every(guard);
+}
+
+export function activityOverlapsYears(activity: BackupActivity, years: number[]) {
+  const yearFromDate = (value: unknown) => {
+    if (typeof value !== "string") return null;
+    const year = Number(value.slice(0, 4));
+    return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
+  };
+  const startYear = yearFromDate(activity.bulan_mulai_pelaksanaan) ?? activity.tahun_pelaksanaan;
+  const endYear = yearFromDate(activity.bulan_selesai_pelaksanaan) ?? activity.tahun_pelaksanaan;
+  return years.some((year) => year >= startYear && year <= endYear);
 }
 
 function isBackupFileData(value: unknown): value is BackupFileData {
@@ -128,7 +141,7 @@ export function parseLogbookBackup(value: unknown): LogbookBackupBundle {
   if (typeof value.exportedAt !== "string") {
     throw new Error("Tanggal pembuatan backup tidak valid.");
   }
-  if (activities.some((activity) => !years.includes(activity.tahun_pelaksanaan))) {
+  if (activities.some((activity) => !activityOverlapsYears(activity, years))) {
     throw new Error("Backup memuat aktivitas di luar tahun yang tercantum.");
   }
 

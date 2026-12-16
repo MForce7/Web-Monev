@@ -1,4 +1,4 @@
-import LogbookPlayground from "../pages/dropdownPlayGround";
+import LogbookPlayground from "../pages/LogbookPlayground";
 import { LogbookDropdownSettingsProvider } from "../lib/LogbookDropdownSettingsContext";
 
 export default function LogbookPlaygroundRoute() {

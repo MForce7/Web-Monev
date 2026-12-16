@@ -29,7 +29,7 @@ type PusatTampil = { nama: string; pi: number; kelompok: KelompokTampil[] };
 
 type EditTarget = { periset: Periset; pusatRiset: string; kelompokRiset: string; ref: { pi: number; ki: number; ai: number } };
 
-export default function DaftarPeristPage() {
+export default function DaftarPerisetPage() {
   const [data, setData] = useState<PusatRiset[]>(AWAL_DATA);
   const [pusat, setPusat] = useState(SEMUA);
   const [cari, setCari] = useState("");

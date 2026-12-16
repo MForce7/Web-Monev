@@ -49,7 +49,7 @@ function Daftar({
 }) {
   return (
     <ol
-      className="w-full shrink-0 overflow-y-auto overscroll-contain"
+      className="w-full shrink-0 overflow-y-auto overscroll-y-auto"
       style={{ maxHeight: visibleRows * ROW_HEIGHT }}
       aria-hidden={hidden}
       tabIndex={hidden ? -1 : 0}

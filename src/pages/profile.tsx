@@ -601,7 +601,7 @@ function ProfileContent({ user }: { user: User }) {
   }
 
   return (
-    <main className="mx-auto mt-16 min-h-[calc(100vh-4rem)] max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+    <main className="mx-auto mt-23 min-h-[calc(100vh-4rem)] max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <header className="mb-8">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-red">
           Pengaturan akun
@@ -694,6 +694,19 @@ function ProfileContent({ user }: { user: User }) {
               <a
                 key={item.href}
                 href={item.href}
+                onClick={(event) => {
+                  event.preventDefault()
+                  const target = document.getElementById(item.href.slice(1))
+                  if (!target) return
+
+                  window.history.replaceState(null, '', item.href)
+                  target.scrollIntoView({
+                    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                      ? 'auto'
+                      : 'smooth',
+                    block: 'start',
+                  })
+                }}
                 className="rounded-lg px-3 py-2 text-sm font-medium text-stone-600 transition-colors hover:bg-brand-red-soft hover:text-brand-red-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red"
               >
                 {item.label}

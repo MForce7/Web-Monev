@@ -98,32 +98,52 @@ Deno.serve(async (request) => {
     if (payload.action === "years") {
       const { data, error } = await adminClient
         .from("activities")
-        .select("tahun_pelaksanaan")
-        .order("tahun_pelaksanaan", { ascending: false });
+        .select("tahun_pelaksanaan, bulan_mulai_pelaksanaan, bulan_selesai_pelaksanaan")
+        .order("bulan_mulai_pelaksanaan", { ascending: false });
       if (error) throw new Error(error.message);
 
-      const years = [...new Set((data ?? []).map((row) => row.tahun_pelaksanaan))]
-        .filter((year): year is number => Number.isInteger(year))
-        .sort((a, b) => b - a);
+      const yearSet = new Set<number>();
+      for (const activity of data ?? []) {
+        const parseDateYear = (value: string | null) => {
+          const year = Number(value?.slice(0, 4));
+          return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
+        };
+        const startYear = parseDateYear(activity.bulan_mulai_pelaksanaan) ?? activity.tahun_pelaksanaan;
+        const endYear = parseDateYear(activity.bulan_selesai_pelaksanaan) ?? activity.tahun_pelaksanaan;
+        if (!Number.isInteger(startYear) || !Number.isInteger(endYear)) continue;
+        for (let year = startYear; year <= endYear; year += 1) {
+          if (year >= 2000 && year <= 2100) yearSet.add(year);
+        }
+      }
+      const years = [...yearSet].sort((a, b) => b - a);
       return response({ years });
     }
 
     if (payload.action === "export") {
       const years = parseYears(payload.years);
-      const { data, error } = await adminClient
-        .from("activities")
-        .select("*, target_outputs(*), monthly_reports(*, support_files(*), monthly_report_outputs(*))")
-        .in("tahun_pelaksanaan", years)
-        .order("nama_ketua", { ascending: true })
-        .order("judul_aktivitas", { ascending: true });
-      if (error) throw new Error(error.message);
+      const activitiesById = new Map<string, Record<string, unknown>>();
+      for (const year of years) {
+        const { data, error } = await adminClient
+          .from("activities")
+          .select("*, target_outputs(*), monthly_reports(*, support_files(*), monthly_report_outputs(*))")
+          .lte("bulan_mulai_pelaksanaan", `${year}-12-31`)
+          .gte("bulan_selesai_pelaksanaan", `${year}-01-01`)
+          .order("nama_ketua", { ascending: true })
+          .order("judul_aktivitas", { ascending: true });
+        if (error) throw new Error(error.message);
+        for (const activity of data ?? []) activitiesById.set(activity.id, activity);
+      }
+      const activities = [...activitiesById.values()].sort((a, b) =>
+        String(a.nama_ketua ?? "").localeCompare(String(b.nama_ketua ?? "")) ||
+        String(a.judul_aktivitas ?? "").localeCompare(String(b.judul_aktivitas ?? "")),
+      );
 
       return response({
         format: "monev-logbook-backup",
         version: 1,
         exportedAt: new Date().toISOString(),
         years,
-        activities: data ?? [],
+        activities,
       });
     }
 
@@ -141,8 +161,30 @@ Deno.serve(async (request) => {
         return response({ error: "Backup tidak berisi aktivitas untuk dipulihkan." }, 400);
       }
 
+      // Backup lama mungkin dibuat sebelum monthly_reports.tahun diwajibkan.
+      // Isi tahun laporan yang kosong dari tahun aktivitas induk agar sesuai skema terbaru.
+      const activities = payload.activities.map((value) => {
+        if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+        const activity = value as Record<string, unknown>;
+        const reports = activity.monthly_reports;
+        if (!Array.isArray(reports)) return activity;
+
+        return {
+          ...activity,
+          monthly_reports: reports.map((reportValue) => {
+            if (typeof reportValue !== "object" || reportValue === null || Array.isArray(reportValue)) {
+              return reportValue;
+            }
+            const report = reportValue as Record<string, unknown>;
+            return report.tahun === null || report.tahun === undefined
+              ? { ...report, tahun: activity.tahun_pelaksanaan }
+              : report;
+          }),
+        };
+      });
+
       const { data, error } = await adminClient.rpc("admin_restore_logbook_backup", {
-        p_activities: payload.activities,
+        p_activities: activities,
       });
       if (error) throw new Error(error.message);
       return response({ restoredActivities: Number(data ?? 0) });

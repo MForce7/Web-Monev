@@ -541,14 +541,15 @@ const PendanaanFigJamCanvas: React.FC<PendanaanCanvasProps> = ({
     );
   };
 
-  // Mouse Drag Panning Handlers
-  const handleMouseDown = (e: React.MouseEvent) => {
+  // Pointer handlers support both mouse dragging and touch panning on mobile.
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
     setIsPanning(true);
     panStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isPanning) return;
     setPan({
       x: e.clientX - panStartRef.current.x,
@@ -556,7 +557,7 @@ const PendanaanFigJamCanvas: React.FC<PendanaanCanvasProps> = ({
     });
   };
 
-  const handleMouseUp = () => {
+  const handleCanvasPointerUp = () => {
     setIsPanning(false);
   };
 
@@ -564,16 +565,16 @@ const PendanaanFigJamCanvas: React.FC<PendanaanCanvasProps> = ({
     <div className="relative flex-1 flex flex-col overflow-hidden select-none rounded-lg border border-slate-200 bg-white">
       {/* FigJam Dotted Grid Background */}
       <div
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerMove={handleCanvasPointerMove}
+        onPointerUp={handleCanvasPointerUp}
+        onPointerCancel={handleCanvasPointerUp}
         style={{
           backgroundImage: 'radial-gradient(#d7dde5 1px, transparent 1px)',
           backgroundSize: `${20 * zoom}px ${20 * zoom}px`,
           backgroundPosition: `${pan.x}px ${pan.y}px`,
         }}
-        className={`relative flex-1 overflow-hidden ${
+        className={`relative flex-1 overflow-hidden touch-none ${
           isPanning ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
@@ -789,7 +790,7 @@ const PendanaanFigJamCanvas: React.FC<PendanaanCanvasProps> = ({
 
         {/* Floating FigJam Canvas Controls (Bottom Bar) */}
         <div
-          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
           className="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none z-20"
         >
           {/* Hint Pill */}
@@ -1081,9 +1082,9 @@ function LogbookPlaygroundEditor({
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[360px] table-fixed border-collapse text-xs">
                   <tbody>
-                    <tr className="border-b border-slate-100">
-                      <td className="w-[34%] bg-slate-50 px-3 py-2 font-medium text-slate-500">Kategori Pendanaan</td>
-                      <td className={`px-3 py-2 ${activeEditor === 'pendanaan' ? 'bg-rose-50/50' : ''}`}>
+                    <tr className={`border-b border-slate-100 ${activeEditor === 'pendanaan' ? 'bg-rose-50/40' : ''}`}>
+                      <td className={`w-[34%] bg-slate-50 px-3 py-2 font-medium text-slate-500 ${activeEditor === 'pendanaan' ? 'border-y-2 border-l-2 border-rose-500' : ''}`}>Kategori Pendanaan</td>
+                      <td className={`px-3 py-2 ${activeEditor === 'pendanaan' ? 'border-y-2 border-r-2 border-rose-500' : ''}`}>
                         <select
                           aria-label="Kategori Pendanaan"
                           value={previewSelectedKat?.id || ''}
@@ -1095,9 +1096,9 @@ function LogbookPlaygroundEditor({
                         </select>
                       </td>
                     </tr>
-                    <tr className="border-b border-slate-100">
-                      <td className="bg-slate-50 px-3 py-2 font-medium text-slate-500">Unit Pengampu DIPA</td>
-                      <td className={`px-3 py-2 ${activeEditor === 'pendanaan' ? 'bg-rose-50/50' : ''}`}>
+                    <tr className={`border-b border-slate-100 ${activeEditor === 'pendanaan' ? 'bg-rose-50/40' : ''}`}>
+                      <td className={`bg-slate-50 px-3 py-2 font-medium text-slate-500 ${activeEditor === 'pendanaan' ? 'border-y-2 border-l-2 border-rose-500' : ''}`}>Unit Pengampu DIPA</td>
+                      <td className={`px-3 py-2 ${activeEditor === 'pendanaan' ? 'border-y-2 border-r-2 border-rose-500' : ''}`}>
                         <select
                           aria-label="Unit Pengampu DIPA"
                           value={previewSelectedUnit?.id || ''}
@@ -1111,9 +1112,9 @@ function LogbookPlaygroundEditor({
                         </select>
                       </td>
                     </tr>
-                    <tr className="border-b border-slate-100">
-                      <td className="bg-slate-50 px-3 py-2 font-medium text-slate-500">Program / Skema Pendanaan</td>
-                      <td className={`px-3 py-2 ${activeEditor === 'pendanaan' ? 'bg-rose-50/50' : ''}`}>
+                    <tr className={`border-b border-slate-100 ${activeEditor === 'pendanaan' ? 'bg-rose-50/40' : ''}`}>
+                      <td className={`bg-slate-50 px-3 py-2 font-medium text-slate-500 ${activeEditor === 'pendanaan' ? 'border-y-2 border-l-2 border-rose-500' : ''}`}>Program / Skema Pendanaan</td>
+                      <td className={`px-3 py-2 ${activeEditor === 'pendanaan' ? 'border-y-2 border-r-2 border-rose-500' : ''}`}>
                         <select
                           aria-label="Program / Skema Pendanaan"
                           value={previewSelectedProgram?.id || ''}
@@ -1165,6 +1166,7 @@ function LogbookPlaygroundEditor({
               </div>
 
               <OutputDropdownPreview
+                activeEditor={activeEditor === 'target_output' || activeEditor === 'jenis_output' ? activeEditor : null}
                 targetOutputOptions={targetOutputOptions}
                 selectedTargetOutputId={previewTargetOutput?.id || ''}
                 onTargetOutputChange={setSelectedTargetOutputId}

@@ -2,6 +2,8 @@ const P = PropertiesService.getScriptProperties();
 const SUPABASE_URL = P.getProperty('SUPABASE_URL');
 const SUPABASE_ANON_KEY = P.getProperty('SUPABASE_ANON_KEY');
 const ROOT_FOLDER_ID = P.getProperty('ROOT_FOLDER_ID');
+const SUPABASE_MANAGEMENT_API_ACCESS_TOKEN = P.getProperty('Supabase_Access_Token');
+const SUPABASE_PROJECT_REF = P.getProperty('SUPABASE_PROJECT_REF');
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_BACKUP_PART_BYTES = 5 * 1024 * 1024;
@@ -118,6 +120,49 @@ function storage_usage_(user, token) {
     limitBytes: quota.limitBytes,
     availableBytes: Math.max(0, quota.limitBytes - quota.totalUsedBytes),
   };
+}
+
+function manage_supabase_project_(req) {
+  var missingProperties = [];
+  if (!SUPABASE_MANAGEMENT_API_ACCESS_TOKEN) missingProperties.push('Supabase_Access_Token');
+  if (!SUPABASE_PROJECT_REF) missingProperties.push('SUPABASE_PROJECT_REF');
+  if (missingProperties.length) {
+    return fail_('Script Properties belum diisi: ' + missingProperties.join(', ') + '.');
+  }
+  var action = req.action;
+  if (action === 'supabase_pause') {
+    var user = getUser_(req.token);
+    if (!user || !isAdmin_(req.token, user.id)) {
+      return fail_('Hanya admin yang dapat menonaktifkan proyek Supabase.');
+    }
+  }
+  var endpoint = 'https://api.supabase.com/v1/projects/' + encodeURIComponent(SUPABASE_PROJECT_REF);
+  var options = {
+    method: 'get',
+    muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + SUPABASE_MANAGEMENT_API_ACCESS_TOKEN },
+  };
+  if (action === 'supabase_pause') {
+    endpoint += '/pause';
+    options.method = 'post';
+  } else if (action === 'supabase_restore') {
+    endpoint += '/restore';
+    options.method = 'post';
+  } else if (action !== 'supabase_status') {
+    return fail_('Aksi kontrol Supabase tidak dikenal.');
+  }
+  var response = UrlFetchApp.fetch(endpoint, options);
+  var code = response.getResponseCode();
+  var body = null;
+  try { body = JSON.parse(response.getContentText()); } catch (e) {}
+  if (code < 200 || code >= 300) {
+    var message = body && (body.message || body.error) ? (body.message || body.error) : response.getContentText();
+    return fail_('Management API Supabase (' + code + '): ' + String(message).slice(0, 300));
+  }
+  if (action === 'supabase_status') {
+    return { ok: true, status: body && body.status ? String(body.status) : 'UNKNOWN' };
+  }
+  return { ok: true, status: action === 'supabase_pause' ? 'PAUSING' : 'RESTORING' };
 }
 
 function upload_(req, user, token) {
@@ -411,6 +456,9 @@ function doGet() {
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents);
+    if (['supabase_status', 'supabase_pause', 'supabase_restore'].indexOf(req.action) >= 0) {
+      return json_(manage_supabase_project_(req));
+    }
     const user = getUser_(req.token);
     if (!user) return json_(fail_('Belum login atau sesi kedaluwarsa'));
 

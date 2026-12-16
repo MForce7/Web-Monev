@@ -26,6 +26,7 @@ type Props = {
   onBatalEdit: () => void;
   onSimpanEdit: () => void;
   onUpdateData: () => void;
+  onDownloadTemplate: () => void;
   onCetak: () => void;
 };
 
@@ -43,6 +44,7 @@ export default function KelompokRisetToolbar({
   onBatalEdit,
   onSimpanEdit,
   onUpdateData,
+  onDownloadTemplate,
   onCetak,
 }: Props) {
   // Lebar dropdown mengikuti pilihan terpanjang (ch) + ruang panah.
@@ -124,6 +126,15 @@ export default function KelompokRisetToolbar({
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={onDownloadTemplate}
+            className={tombol}
+            style={{ background: GRAD_BIRU }}
+          >
+            Unduh Template Excel
+          </button>
 
           <button
             type="button"

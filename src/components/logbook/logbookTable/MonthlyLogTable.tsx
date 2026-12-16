@@ -79,7 +79,7 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
         Geser tabel ke samping untuk melihat semua kolom.
       </p>
       <div
-        className="w-full min-w-0 overflow-x-auto overscroll-x-contain touch-pan-x"
+        className="w-full min-w-0 overflow-x-auto overscroll-x-contain touch-auto"
         role="region"
         aria-label="Tabel log progres bulanan"
         tabIndex={0}

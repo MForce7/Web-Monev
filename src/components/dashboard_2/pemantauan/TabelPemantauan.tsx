@@ -3,9 +3,9 @@
 // import { JUMLAH_BARIS_KOSONG } from "../../../config/Datacontoh.ts";
 // import rekapOutput from "../../../data/rekapOutput.json";
 import DropdownPusatRiset from "@components/rekapitulasi/DropdownPusatRiset.tsx";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useWindowVirtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { GRAD_CARD } from "@config/Warna.ts";
 import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
 // import DropdownPusatRiset from "../DropdownPusatRiset.tsx";
@@ -19,11 +19,11 @@ import {
   td,
   stickyBody1,
   stickyBody2,
-  stickyBody3,
+  responsiveStickyBody3,
   stickyBody4,
   stickyHead1,
   stickyHead2,
-  stickyHead3,
+  responsiveStickyHead3,
   stickyHead4,
 } from "./styles";
 import { FragmentHead, FragmentSel, ResizeHandle } from "./SelTabel";
@@ -55,11 +55,14 @@ const BarisPemantauan = memo(function BarisPemantauan({
       }`}
     >
       <td className={`${td} ${stickyBody1} h-[52px] bg-inherit`}>{row ? index + 1 : null}</td>
-      <td className={`${td} ${stickyBody2} bg-inherit text-left font-medium`}>{row?.nama}</td>
-      <td className={`${td} ${stickyBody3} bg-inherit text-left`} title={row?.judul}>
+      <td className={`${td} ${stickyBody2} bg-inherit text-left font-medium`}>
+        {row?.nama}
+        {row && <span className="mt-1 block text-[10px] font-normal text-slate-500 md:hidden">{row.pusatRiset || "-"}</span>}
+      </td>
+      <td className={`${td} ${responsiveStickyBody3} bg-inherit text-left`} title={row?.judul}>
         {row?.judul || "-"}
       </td>
-      <td className={`${td} ${stickyBody4} bg-inherit text-left`} title={row?.pusatRiset}>
+      <td className={`${td} ${stickyBody4} hidden bg-inherit text-left md:table-cell`} title={row?.pusatRiset}>
         {row?.pusatRiset || "-"}
       </td>
       {BULAN.map((bulan) => {
@@ -86,6 +89,7 @@ type Props = {
 };
 
 export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset }: Props) {
+  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
   const [lebarKolom, setLebarKolom] = useState<number[]>(() => {
     const mobile = typeof window !== "undefined" && window.innerWidth < 768;
     return [
@@ -97,6 +101,12 @@ export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset 
     ];
   });
   const resizeCleanup = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const updateBreakpoint = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", updateBreakpoint);
+    return () => window.removeEventListener("resize", updateBreakpoint);
+  }, []);
 
   const mulaiUbahLebar = useCallback((index: number, event: PointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
@@ -128,7 +138,10 @@ export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset 
 
   useEffect(() => () => resizeCleanup.current?.(), []);
 
-  const totalLebarTabel = lebarKolom.reduce((total, width) => total + width, 0);
+  const totalLebarTabel = lebarKolom.reduce(
+    (total, width, column) => total + (isMobile && column === 3 ? 0 : width),
+    0,
+  );
   const gayaSticky = {
     "--no-w": `${lebarKolom[0]}px`,
     "--nama-w": `${lebarKolom[1]}px`,
@@ -178,31 +191,18 @@ export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset 
   }, [semua, pusatRiset, cariTertunda]);
 
   const jumlahBaris = Math.max(data.length, JUMLAH_BARIS_KOSONG);
-  const [scrollMargin, setScrollMargin] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
   const tbodyRef = useRef<HTMLTableSectionElement>(null);
-
-  useLayoutEffect(() => {
-    const ukurPosisiTabel = () => {
-      const tbody = tbodyRef.current;
-      if (tbody) setScrollMargin(tbody.getBoundingClientRect().top + window.scrollY);
-    };
-
-    ukurPosisiTabel();
-    window.addEventListener("resize", ukurPosisiTabel);
-    return () => window.removeEventListener("resize", ukurPosisiTabel);
-  }, [memuat, galat, tahun]);
-
-  const rowVirtualizer = useWindowVirtualizer<HTMLTableRowElement>({
+  const rowVirtualizer = useVirtualizer<HTMLDivElement, HTMLTableRowElement>({
     count: jumlahBaris,
     estimateSize: () => 52,
     getItemKey: (index) => data[index]?.id ?? `kosong-${index}`,
     overscan: 8,
-    scrollMargin,
+    getScrollElement: () => ref.current,
     useFlushSync: false,
   });
   const barisVirtual = rowVirtualizer.getVirtualItems();
 
-  const ref = useRef<HTMLDivElement>(null);
   const [bisaKiri, setBisaKiri] = useState(false);
   const [bisaKanan, setBisaKanan] = useState(false);
 
@@ -321,26 +321,28 @@ export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset 
               <div
                 ref={ref}
                 onScroll={cek}
-                className="overflow-x-auto overscroll-x-contain [scrollbar-color:#2a5aa8_#eaf0fa] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-[#eaf0fa] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#2a5aa8]"
+                className="max-h-[70vh] overflow-auto overscroll-y-auto overscroll-x-contain [scrollbar-color:#2a5aa8_#eaf0fa] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-[#eaf0fa] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#2a5aa8]"
               >
                 <table className="table-fixed border-separate border-spacing-0" style={{ width: totalLebarTabel }}>
                   <colgroup>
                     {Array.from({ length: COLUMN_COUNT }, (_, column) => (
-                      <col key={column} style={{ width: lebarKolom[column] }} />
+                      <col key={column} className={column === 3 ? "hidden md:table-column" : undefined} style={{ width: lebarKolom[column] }} />
                     ))}
                   </colgroup>
-                  <thead style={{ background: GRAD_CARD }}>
+                  <thead className="sticky top-0 z-30" style={{ background: GRAD_CARD }}>
                     <tr>
                       <th rowSpan={2} className={`${th} ${stickyHead1} bg-[#1b3f78] border-b pr-4 whitespace-normal break-words [overflow-wrap:anywhere]`}>
                         No <ResizeHandle column={0} label="No" onResize={mulaiUbahLebar} />
                       </th>
                       <th rowSpan={2} className={`${th} ${stickyHead2} bg-[#1b3f78] border-b text-left pr-4 whitespace-normal break-words [overflow-wrap:anywhere]`}>
-                        Nama Ketua Tim <ResizeHandle column={1} label="Nama Ketua Tim" onResize={mulaiUbahLebar} />
+                        <span className="md:hidden">Nama / Unit Kerja</span>
+                        <span className="hidden md:inline">Nama Ketua Tim</span>
+                        <ResizeHandle column={1} label="Nama Ketua Tim" onResize={mulaiUbahLebar} />
                       </th>
-                      <th rowSpan={2} className={`${th} ${stickyHead3} bg-[#1b3f78] border-b text-left pr-4 whitespace-normal break-words [overflow-wrap:anywhere]`}>
+                      <th rowSpan={2} className={`${th} ${responsiveStickyHead3} bg-[#1b3f78] border-b text-left pr-4 whitespace-normal break-words [overflow-wrap:anywhere]`}>
                         Judul <ResizeHandle column={2} label="Judul" onResize={mulaiUbahLebar} />
                       </th>
-                      <th rowSpan={2} className={`${th} ${stickyHead4} bg-[#1b3f78] border-b text-left pr-4 whitespace-normal break-words [overflow-wrap:anywhere]`}>
+                      <th rowSpan={2} className={`${th} ${stickyHead4} hidden bg-[#1b3f78] border-b text-left pr-4 whitespace-normal break-words [overflow-wrap:anywhere] md:table-cell`}>
                         Unit Kerja <ResizeHandle column={3} label="Unit Kerja" onResize={mulaiUbahLebar} />
                       </th>
                       {BULAN.map((b) => (
@@ -359,11 +361,11 @@ export default function TabelPemantauan({ tahun, pusatRiset, onChangePusatRiset 
                   </thead>
 
                   <tbody ref={tbodyRef}>
-                    {barisVirtual.length > 0 && barisVirtual[0].start > scrollMargin && (
+                    {barisVirtual.length > 0 && barisVirtual[0].start > 0 && (
                       <tr aria-hidden="true">
                         <td
                           colSpan={COLUMN_COUNT}
-                          style={{ height: barisVirtual[0].start - scrollMargin, padding: 0, border: 0 }}
+                          style={{ height: barisVirtual[0].start, padding: 0, border: 0 }}
                         />
                       </tr>
                     )}

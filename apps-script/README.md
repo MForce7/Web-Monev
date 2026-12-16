@@ -4,12 +4,17 @@
 
 1. Copy `Code.gs` into the Apps Script project used by `VITE_APPS_SCRIPT_URL`.
 2. Keep the project's Script Properties: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `ROOT_FOLDER_ID`.
-3. Run `authorize_()` once and approve the requested Drive and URL Fetch permissions.
-4. Deploy a new web app version using the same execution/access settings as the existing deployment, then update `VITE_APPS_SCRIPT_URL` only if the deployment URL changed.
+3. To enable the Supabase status and pause/restore controls, add these Script Properties:
+   - `SUPABASE_PROJECT_REF`: the project's ref from its Supabase URL.
+   - `Supabase_Access_Token`: the scoped Supabase personal access token with Project settings read and write permissions. Keep it only in Script Properties. The local `.env.local` file is not automatically available to Apps Script, so copy the variable value there in the Apps Script editor without adding a `VITE_` prefix.
+4. Run `authorize_()` once and approve the requested Drive and URL Fetch permissions.
+5. Deploy a new web app version using the same execution/access settings as the existing deployment, then update `VITE_APPS_SCRIPT_URL` only if the deployment URL changed.
 
 The `usage` and `backup_*` actions are admin-only. Storage usage reports Monev-marked files separately from other Drive usage. Backup archives are stored in the `_logbook_backups` folder under the configured root folder. The app can only read backup manifests and archive parts through the Apps Script endpoint.
 
 The `backup_attachment`, `finalize_restore_files`, and `cleanup_restore_files` actions are used during restore. They temporarily upload backed-up attachments, mark them for their original researcher after the database restore succeeds, and remove temporary files if restore fails.
+
+The `supabase_status`, `supabase_pause`, and `supabase_restore` actions use the Management API from Apps Script, so status and restore remain available while the Supabase project itself is paused. The pause action verifies the caller's Supabase session and admin role on the server; do not put the Management API token in the browser. Pausing disconnects the application and its users until restored. Supabase project management endpoints and permissions are documented in the [Management API reference](https://supabase.com/docs/reference/api/v1-pause-a-project) and [authentication guide](https://supabase.com/docs/reference/api/introduction).
 
 ## Supabase database
 

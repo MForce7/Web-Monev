@@ -1,6 +1,7 @@
 import type { DropdownOption, LogbookOutputType } from './types'
 
 interface OutputDropdownPreviewProps {
+  activeEditor: 'target_output' | 'jenis_output' | null
   targetOutputOptions: DropdownOption[]
   selectedTargetOutputId: string
   onTargetOutputChange: (id: string) => void
@@ -15,6 +16,7 @@ const selectClass =
   'w-full min-w-0 rounded border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-800 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100 disabled:bg-slate-100'
 
 export default function OutputDropdownPreview({
+  activeEditor,
   targetOutputOptions,
   selectedTargetOutputId,
   onTargetOutputChange,
@@ -28,9 +30,10 @@ export default function OutputDropdownPreview({
 
   return (
     <div className="space-y-4">
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 bg-slate-50 px-3 py-2">
+      <section className={`overflow-hidden rounded-xl border bg-white ${activeEditor === 'target_output' ? 'border-rose-500 ring-2 ring-rose-200' : 'border-slate-200'}`}>
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
           <h3 className="text-xs font-bold text-slate-700">Target Output Utama</h3>
+          {activeEditor === 'target_output' && <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">Sedang diedit</span>}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[300px] table-fixed border-collapse text-xs">
@@ -66,11 +69,11 @@ export default function OutputDropdownPreview({
         </div>
       </section>
 
-      <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100/80 p-2">
+      <section className={`min-w-0 overflow-hidden rounded-xl border bg-slate-100/80 p-2 ${activeEditor === 'jenis_output' ? 'border-rose-500 ring-2 ring-rose-200' : 'border-slate-200'}`}>
         <div className="mb-2 flex items-center justify-between gap-2 px-1">
           <h3 className="text-xs font-bold text-slate-700">Log Progres Bulanan (Januari - Desember)</h3>
-          <span className="shrink-0 rounded bg-slate-200 px-2 py-1 text-[10px] font-medium text-slate-600">
-            Pratinjau
+          <span className={`shrink-0 rounded px-2 py-1 text-[10px] font-medium ${activeEditor === 'jenis_output' ? 'bg-rose-100 text-rose-700' : 'bg-slate-200 text-slate-600'}`}>
+            {activeEditor === 'jenis_output' ? 'Sedang diedit' : 'Pratinjau'}
           </span>
         </div>
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -110,7 +113,7 @@ export default function OutputDropdownPreview({
               <tr className="align-top text-slate-500">
                 <td className="border-r border-b border-slate-200 p-2 font-semibold text-slate-700">Januari</td>
                 <td colSpan={4} className="border-r border-b border-slate-200 p-2 text-center italic">Belum ada data</td>
-                <td className="border-r border-b border-slate-200 p-1.5">
+                <td className={`border-r border-b border-slate-200 p-1.5 ${activeEditor === 'jenis_output' ? 'border-y-2 border-l-2 border-rose-500 bg-rose-50/50' : ''}`}>
                   <select
                     aria-label="Jenis Output"
                     value={selectedOutputType?.id || ''}
@@ -128,7 +131,7 @@ export default function OutputDropdownPreview({
                   </select>
                 </td>
                 <td className="border-r border-b border-slate-200 p-2 text-center">—</td>
-                <td className="border-r border-b border-slate-200 p-1.5">
+                <td className={`border-r border-b border-slate-200 p-1.5 ${activeEditor === 'jenis_output' ? 'border-y-2 border-r-2 border-rose-500 bg-rose-50/50' : ''}`}>
                   <select
                     aria-label="Status Output"
                     value={selectedStatus?.id || ''}
