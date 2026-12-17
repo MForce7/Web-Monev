@@ -8,7 +8,7 @@ export type JenisOutputRekap =
   | "KI"
   | "Paten"
   | "Hak Cipta";
-export type LinkLogbookRekap = { label: string; url: string };
+export type LinkLogbookRekap = { label: string; url: string; storagePath?: string };
 
 type BarisLaporanRekap = {
   id: string;
@@ -173,9 +173,10 @@ function tautan(
     })
     .map((file) => ({
       label: file.label,
-      url: file.url ?? file.storage_path ?? "",
+      url: file.url ?? "",
+      storagePath: file.storage_path ?? undefined,
     }))
-    .filter((file) => file.url !== "");
+    .filter((file) => file.url !== "" || Boolean(file.storagePath));
 }
 
 function laporanTerisi(row: MonthlyReportRow): boolean {

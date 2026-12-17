@@ -7,6 +7,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   onImport: (file: File, mode: Mode) => Promise<void>;
+  onDownloadTemplate: () => void;
 };
 
 const ACCEPTED_EXTENSIONS = [".xlsx", ".xls", ".csv"];
@@ -16,7 +17,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const HEADER_WAJIB_TEKS =
   "NO, NAMA KELOMPOK RISET, NAMA PERISET, NIP, KETERANGAN, JABATAN FUNGSIONAL, PUSAT RISET";
 
-export default function ImportDataModal({ open, onClose, onImport }: Props) {
+export default function ImportDataModal({ open, onClose, onImport, onDownloadTemplate }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<Mode>("tambah");
   const [loading, setLoading] = useState(false);
@@ -138,6 +139,14 @@ export default function ImportDataModal({ open, onClose, onImport }: Props) {
                 </p>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={onDownloadTemplate}
+              disabled={loading}
+              className="mt-3 rounded-full border border-[#2a58a5] bg-white px-4 py-2 text-xs font-bold text-[#1f468c] hover:bg-[#eef3fb] disabled:opacity-50"
+            >
+              Unduh Template Excel
+            </button>
           </div>
 
           <div>

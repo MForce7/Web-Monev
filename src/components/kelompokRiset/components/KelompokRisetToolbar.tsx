@@ -26,7 +26,6 @@ type Props = {
   onBatalEdit: () => void;
   onSimpanEdit: () => void;
   onUpdateData: () => void;
-  onDownloadTemplate: () => void;
   onCetak: () => void;
 };
 
@@ -44,7 +43,6 @@ export default function KelompokRisetToolbar({
   onBatalEdit,
   onSimpanEdit,
   onUpdateData,
-  onDownloadTemplate,
   onCetak,
 }: Props) {
   // Lebar dropdown mengikuti pilihan terpanjang (ch) + ruang panah.
@@ -59,8 +57,8 @@ export default function KelompokRisetToolbar({
 
   return (
     <>
-      <div className="p-3 sm:p-4 bg-slate-50 border-b border-slate-200 rounded-t-2xl sm:rounded-t-3xl flex flex-wrap items-center gap-3">
-        <h3 className="font-bold text-[#1b3560] text-sm w-full md:w-auto md:flex-1 md:min-w-55">
+      <div className="flex flex-col gap-3 rounded-t-2xl border-b border-slate-200 bg-slate-50 p-3 sm:rounded-t-3xl sm:p-4">
+        <h3 className="w-full font-bold text-sm text-[#1b3560]">
           Kelompok Riset ORPA Tahun Anggaran 2026
           <span className="block sm:inline sm:ml-2 text-xs font-normal text-slate-500">
             {total.kelompok} kelompok · {total.periset} periset
@@ -72,18 +70,17 @@ export default function KelompokRisetToolbar({
           )}
         </h3>
 
-        {/* HP: grid 2 kolom. sm ke atas: baris fleksibel yang menempel di kanan */}
-        <div className="w-full md:w-auto md:ml-auto grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+        <div className={`grid w-full grid-cols-2 gap-2 ${modeEdit ? "md:grid-cols-4 xl:grid-cols-[minmax(12rem,1fr)_minmax(12rem,auto)_repeat(4,auto)]" : "md:grid-cols-3 xl:grid-cols-[minmax(12rem,1fr)_minmax(12rem,auto)_repeat(3,auto)]"}`}>
           <input
             type="search"
             value={cari}
             onChange={(e) => setCari(e.target.value)}
             placeholder="Cari kelompok, nama, NIP, jabatan..."
-            className="col-span-2 h-10 sm:h-9 w-full sm:w-52 min-w-0 px-4 border border-[#dbe6f7] rounded-full text-xs text-[#1b3560] bg-white focus:outline-none focus:border-[#2a5aa8] focus:ring-2 focus:ring-[#2a5aa8]/30"
+            className="col-span-2 h-10 w-full min-w-0 rounded-full border border-[#dbe6f7] bg-white px-4 text-xs text-[#1b3560] focus:outline-none focus:border-[#2a5aa8] focus:ring-2 focus:ring-[#2a5aa8]/30 md:col-span-full md:h-9 xl:col-span-1"
           />
 
           <div
-            className="dd-kecil col-span-2 sm:col-span-1 min-w-0 sm:w-(--w)"
+            className="dd-kecil col-span-2 min-w-0 md:col-span-full xl:col-span-1"
             style={lebarDd}
           >
             <Dropdown
@@ -98,7 +95,7 @@ export default function KelompokRisetToolbar({
             <button
               type="button"
               onClick={onMulaiEdit}
-              className={tombol}
+              className={`${tombol} w-full justify-center xl:w-auto xl:justify-self-start`}
               style={{ background: GRAD_BIRU_TUA }}
             >
               Edit Data
@@ -110,7 +107,7 @@ export default function KelompokRisetToolbar({
                 type="button"
                 onClick={onBatalEdit}
                 disabled={menyimpan}
-                className="hidden md:inline-flex items-center justify-center h-9 px-4 border border-slate-300 bg-white text-slate-600 rounded-full text-xs font-bold hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="hidden h-9 w-full items-center justify-center rounded-full border border-slate-300 bg-white px-4 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 md:inline-flex xl:w-auto xl:justify-self-start"
               >
                 Batal
               </button>
@@ -119,7 +116,7 @@ export default function KelompokRisetToolbar({
                 type="button"
                 onClick={onSimpanEdit}
                 disabled={menyimpan}
-                className={`hidden md:inline-flex items-center justify-center ${tombol}`}
+                className={`hidden w-full items-center justify-center ${tombol} md:inline-flex xl:w-auto xl:justify-self-start`}
                 style={{ background: GRAD_BIRU_TUA }}
               >
                 {menyimpan ? "Menyimpan..." : "Simpan Perubahan"}
@@ -129,17 +126,8 @@ export default function KelompokRisetToolbar({
 
           <button
             type="button"
-            onClick={onDownloadTemplate}
-            className={tombol}
-            style={{ background: GRAD_BIRU }}
-          >
-            Unduh Template Excel
-          </button>
-
-          <button
-            type="button"
             onClick={onUpdateData}
-            className={tombol}
+            className={`${tombol} w-full justify-center xl:w-auto xl:justify-self-start`}
             style={{ background: GRAD_BIRU_TUA }}
           >
             + Import Data
@@ -150,7 +138,7 @@ export default function KelompokRisetToolbar({
             onClick={onCetak}
             disabled={mencetak || modeEdit}
             title="Unduh data sebagai backup PDF"
-            className={`${modeEdit ? "" : "col-span-2 sm:col-span-1"} ${tombol}`}
+            className={`col-span-2 md:col-span-1 ${tombol} w-full justify-center xl:col-span-1 xl:w-auto xl:justify-self-start`}
             style={{ background: GRAD_BIRU }}
           >
             {mencetak ? "Membuat PDF..." : "Backup PDF"}

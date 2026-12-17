@@ -88,7 +88,7 @@ function CalendarIcon() {
 
 /**
  * Pemilih tahun.
- * - Admin: tombol 2026 | 2027, plus penanda "Arsip" kalau melihat tahun yang sudah lewat.
+ * - Admin: dropdown tahun, plus penanda "Arsip" kalau melihat tahun yang sudah lewat.
  * - Selain admin dan pengunjung: lencana tahun berjalan saja (tidak bisa diganti).
  * tone "bar"   = dipakai di navbar (warna mengikuti kondisi scroll)
  * tone "panel" = dipakai di panel mobile yang selalu berlatar putih
@@ -101,9 +101,46 @@ function YearSwitcher({
   tone?: "bar" | "panel";
 }) {
   const { year, setYear, years, currentYear, yearsLoading, yearsError } = useYear();
+  const [yearMenuOpen, setYearMenuOpen] = useState(false);
+  const [yearMenuVisible, setYearMenuVisible] = useState(false);
+  const yearMenuRef = useRef<HTMLDivElement>(null);
+  const yearMenuTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const light = tone === "panel" || scrolled;
   const shell = light ? "bg-brand-red-soft ring-brand-red/20" : "bg-white/10 ring-white/30";
+  const menu = light
+    ? "border border-slate-200 bg-white text-slate-700 shadow-lg shadow-slate-900/10"
+    : "border border-white/15 bg-brand-red-dark text-white shadow-lg shadow-black/20";
   const status = year < currentYear ? "Arsip" : null;
+
+  useEffect(() => {
+    if (yearMenuTimerRef.current) clearTimeout(yearMenuTimerRef.current);
+    if (yearMenuOpen) {
+      setYearMenuVisible(true);
+      return;
+    }
+    yearMenuTimerRef.current = setTimeout(() => setYearMenuVisible(false), 150);
+    return () => {
+      if (yearMenuTimerRef.current) clearTimeout(yearMenuTimerRef.current);
+    };
+  }, [yearMenuOpen]);
+
+  useEffect(() => {
+    if (!yearMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (yearMenuRef.current && !yearMenuRef.current.contains(event.target as Node)) {
+        setYearMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setYearMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [yearMenuOpen]);
 
   if (yearsLoading) {
     return (
@@ -136,45 +173,54 @@ function YearSwitcher({
 
   return (
     <div className="inline-flex items-center gap-2">
-      <div
-        role="group"
-        aria-label="Pilih tahun"
-        className={`rounded-full p-0.5 ring-1 ${shell}`}
-      >
-        <div
-          className="relative grid"
-          style={{ gridTemplateColumns: `repeat(${years.length}, minmax(0, 1fr))` }}
+      <div ref={yearMenuRef} className="relative">
+        <button
+          type="button"
+          aria-label="Pilih tahun"
+          aria-haspopup="listbox"
+          aria-expanded={yearMenuOpen}
+          onClick={() => setYearMenuOpen((value) => !value)}
+          className={`inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium ring-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${shell} ${
+            light ? "text-brand-red-dark hover:bg-brand-red/10" : "text-white hover:bg-white/15"
+          }`}
         >
-          <span
-            aria-hidden="true"
-            className={`absolute inset-y-0 rounded-full transition-transform duration-300 ease-in-out ${
-              light ? "bg-brand-red" : "bg-white"
+          <CalendarIcon />
+          {year}
+          <Chevron open={yearMenuOpen} />
+        </button>
+        {yearMenuVisible && (
+          <div
+            role="listbox"
+            aria-label="Pilih tahun"
+            aria-hidden={!yearMenuOpen}
+            className={`absolute right-0 top-full z-50 mt-2 min-w-28 overflow-hidden rounded-lg p-1 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none ${menu} ${
+              yearMenuOpen
+                ? "translate-y-0 scale-100 opacity-100"
+                : "pointer-events-none -translate-y-1 scale-95 opacity-0"
             }`}
-            style={{
-              left: 0,
-              width: `${100 / years.length}%`,
-              transform: `translateX(${years.indexOf(year) * 100}%)`,
-            }}
-          />
-          {years.map((y) => {
-            const active = y === year;
-            return (
+          >
+            {years.map((y) => (
               <button
                 key={y}
                 type="button"
-                aria-pressed={active}
-                onClick={() => setYear(y)}
-                className={`relative z-10 rounded-full px-3 py-1 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-red ${
-                  active
-                    ? light ? "text-white" : "text-brand-red-dark"
-                    : "hover:opacity-70"
+                role="option"
+                aria-selected={y === year}
+                onClick={() => {
+                  setYear(y);
+                  setYearMenuOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                  y === year
+                    ? light ? "bg-brand-red-soft font-semibold text-brand-red-dark" : "bg-white/15 font-semibold text-white"
+                    : light ? "hover:bg-slate-100" : "hover:bg-white/10"
                 }`}
               >
                 {y}
+                {y === year && <span aria-hidden="true" className="ml-4 text-xs">✓</span>}
               </button>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {status && (

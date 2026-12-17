@@ -5,6 +5,7 @@ import { JUMLAH_BARIS_KOSONG } from "@config/Datacontoh.ts";
 import BilahEkspor from "./BilahEkspor.tsx";
 import Paginasi from "./Paginasi.tsx";
 import TombolPanahGulir from "@components/TombolPanahGulir";
+import { AttachmentList } from "@components/logbook/logbookTable/Attachments";
 import { bersihkanNama, teksLink, unduhExcel, unduhPdfTabel, type Grup } from "@lib/eksporTabel.ts";
 import type {
   BarisOutputRekap,
@@ -67,18 +68,7 @@ function ambilData(
 
 /* ---------- Komponen kecil ---------- */
 function DaftarLink({ links }: { links?: BarisOutputRekap["output"]["dataDukung"] }) {
-  if (!links || links.length === 0) return <span className="text-slate-400">–</span>;
-  return (
-    <ul className="space-y-1">
-      {links.map((l, i) => (
-        <li key={i}>
-          <a href={l.url} target="_blank" rel="noreferrer" className="text-[#2a5aa8] hover:underline">
-            {l.label}
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
+  return <AttachmentList items={links ?? []} />;
 }
 
 function Sel({ children, kiri }: { children?: ReactNode; kiri?: boolean }) {
