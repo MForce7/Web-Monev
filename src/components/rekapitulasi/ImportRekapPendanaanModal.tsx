@@ -75,7 +75,7 @@ export default function ImportRekapPendanaanModal({
   return (
     <ModalPortal>
       <div
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+        className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm sm:items-center"
         onClick={(event) => {
           if (event.target === event.currentTarget && !sibuk) onClose();
         }}
@@ -84,7 +84,7 @@ export default function ImportRekapPendanaanModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="judul-import-rekap-pendanaan"
-        className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
           <div>

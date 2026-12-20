@@ -126,7 +126,6 @@ export default function KelompokRisetPage() {
             onBatalEdit={batalEdit}
             onSimpanEdit={simpanEdit}
             onUpdateData={() => setShowImport(true)}
-            onDownloadTemplate={unduhTemplateKelompokRiset}
             onCetak={handleCetak}
           />
 
@@ -148,6 +147,7 @@ export default function KelompokRisetPage() {
             open={showImport}
             onClose={() => setShowImport(false)}
             onImport={handleImportFile}
+            onDownloadTemplate={unduhTemplateKelompokRiset}
           />
         </div>
       </div>

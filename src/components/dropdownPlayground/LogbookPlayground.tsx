@@ -92,6 +92,7 @@ const NodeRow: React.FC<NodeRowProps> = ({
   return (
     <div
       ref={rowRef}
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
         onSelect();

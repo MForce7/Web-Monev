@@ -100,7 +100,7 @@ const Attach = ({
 
 function ProgressRing({ value }: { value: number }) {
   const pct = clampPercent(value)
-  const circumference = 2 * Math.PI * 15
+  const circumference = 2 * Math.PI * 16
 
   return (
     <div
@@ -109,17 +109,19 @@ function ProgressRing({ value }: { value: number }) {
       className="relative mx-auto h-7 w-7 sm:h-9 sm:w-9"
     >
       <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90" aria-hidden="true">
-        <circle cx="18" cy="18" r="16" fill="none" stroke="#e2e8f0" strokeWidth="4" />
-        <circle
-          cx="18"
-          cy="18"
-          r="16"
-          fill="none"
-          stroke="#10b981"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeDasharray={`${(pct / 100) * circumference} ${circumference}`}
-        />
+        {pct < 100 && <circle cx="18" cy="18" r="16" fill="none" stroke="#e2e8f0" strokeWidth="4" />}
+        {pct > 0 && (
+          <circle
+            cx="18"
+            cy="18"
+            r="16"
+            fill="none"
+            stroke="#10b981"
+            strokeWidth="4"
+            strokeLinecap={pct === 100 ? "butt" : "round"}
+            strokeDasharray={`${(pct / 100) * circumference} ${circumference}`}
+          />
+        )}
       </svg>
       <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center whitespace-nowrap text-[7px] font-bold leading-none text-slate-700 sm:text-[10px]">
         {pct}%

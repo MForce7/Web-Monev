@@ -831,33 +831,33 @@ function RekapPendanaanTable({ initialRows, onSave }: Props) {
         />
       )}
 
-      <div className="p-4 bg-slate-50 border-b border-slate-200 rounded-t-3xl flex flex-wrap items-center gap-3">
-        {/* Judul mengisi sisa ruang di kiri */}
-        <h3 className="font-bold text-[#1b3560] text-sm min-w-[220px] flex-1">
+      <div className="flex flex-col gap-3 rounded-t-3xl border-b border-slate-200 bg-slate-50 p-4">
+        <h3 className="font-bold text-sm text-[#1b3560]">
           Rekap Pendanaan PRIS dan RIIM ORPA
           <span className="ml-2 text-xs font-normal text-slate-500">{rows.length} kegiatan</span>
         </h3>
-        {/* Pencarian, dropdown, tambah, dan cetak selalu menempel di kanan */}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 xl:grid-cols-[minmax(13rem,1.3fr)_minmax(12rem,1fr)_minmax(12rem,1fr)]">
           <input
             type="search"
             value={cari}
             onChange={(e) => setCari(e.target.value)}
             placeholder="Cari ketua, judul, nomor SK..."
-            className="h-9 w-full sm:w-52 px-4 border border-[#dbe6f7] rounded-full text-xs text-[#1b3560] bg-white focus:outline-none focus:border-[#2a5aa8] focus:ring-2 focus:ring-[#2a5aa8]/30"
+            className="h-9 w-full min-w-0 rounded-full border border-[#dbe6f7] bg-white px-4 text-xs text-[#1b3560] focus:outline-none focus:border-[#2a5aa8] focus:ring-2 focus:ring-[#2a5aa8]/30"
           />
-          <div className="dd-kecil w-full min-w-0 sm:w-[var(--w)]" style={lebarDropdown(opsiSkema)}>
+          <div className="dd-kecil w-full min-w-0" style={lebarDropdown(opsiSkema)}>
             <Dropdown label="Semua Skema" options={opsiSkema} value={skema} onChange={setSkema} />
           </div>
-          <div className="dd-kecil w-full min-w-0 sm:w-[var(--w)]" style={lebarDropdown(opsiPusat)}>
+          <div className="dd-kecil w-full min-w-0" style={lebarDropdown(opsiPusat)}>
             <Dropdown label="Semua Pusat Riset" options={opsiPusat} value={pusat} onChange={setPusat} />
           </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 sm:ml-auto sm:w-fit">
           <button
             type="button"
             onClick={() => setFormTambah(true)}
             disabled={menyimpan || edit !== null}
             title="Tambah kegiatan baru"
-            className="h-9 px-4 rounded-full border border-[#2a58a5] bg-white text-xs font-bold text-[#1f468c] shadow-sm transition hover:bg-[#eef3fb] disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-9 min-w-0 whitespace-nowrap rounded-full border border-[#2a58a5] bg-white px-2 text-xs font-bold text-[#1f468c] shadow-sm transition hover:bg-[#eef3fb] disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
           >
             + Tambah Data
           </button>
@@ -866,7 +866,7 @@ function RekapPendanaanTable({ initialRows, onSave }: Props) {
             onClick={() => setShowImport(true)}
             disabled={menyimpan || edit !== null}
             title="Import data dari Excel atau CSV"
-            className="h-9 px-4 rounded-full border border-[#2a58a5] bg-white text-xs font-bold text-[#1f468c] shadow-sm transition hover:bg-[#eef3fb] disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-9 min-w-0 whitespace-nowrap rounded-full border border-[#2a58a5] bg-white px-2 text-xs font-bold text-[#1f468c] shadow-sm transition hover:bg-[#eef3fb] disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
           >
             Import Excel
           </button>
@@ -875,7 +875,7 @@ function RekapPendanaanTable({ initialRows, onSave }: Props) {
             onClick={cetak}
             disabled={mencetak || menyimpan}
             title="Unduh rekap sebagai PDF"
-            className="h-9 px-4 hover:brightness-110 text-white rounded-full text-xs font-bold shadow-md transition disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100"
+            className="h-9 min-w-0 whitespace-nowrap rounded-full px-2 text-xs font-bold text-white shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100 sm:px-4"
             style={{ background: GRAD_BIRU }}
           >
             {mencetak ? "Membuat PDF…" : "Cetak Rekap"}
