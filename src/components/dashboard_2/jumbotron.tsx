@@ -1,23 +1,25 @@
-import Background from "@assets/gedung-landing.png";
+import Background from "@assets/Jumbotron_bg.png";
+import OrbitLogo from "@assets/Orbit_icon.png";
 
 export default function Jumbotron() {
   return (
     <header
-      className="relative min-h-80 w-full bg-[#1e1e1e] bg-cover bg-center text-white sm:min-h-96 lg:min-h-110.25"
+      className="relative flex min-h-[300px] w-full items-center justify-center overflow-hidden bg-[#171d29] bg-cover bg-center px-4 py-8 text-white sm:min-h-[300px]"
       style={{ backgroundImage: `url("${Background}")` }}
     >
-      <div className="absolute inset-0 bg-[linear-gradient(to_bottom,#1e1e1e_21%,rgba(33,33,33,0.8)_82%,rgba(0,0,0,0.3)_100%)]" />
+      <div className="absolute inset-0 bg-[#101722]/25" aria-hidden="true" />
 
-      <div className="relative mx-auto w-full max-w-360 px-4 pb-10 pt-28 text-center sm:px-6 sm:pt-40 lg:pb-12 lg:pt-52.5">
-        <h1 className="m-0 flex items-baseline justify-center gap-3 bg-[linear-gradient(90deg,#fff_0%,#d9d9d9_60%)] bg-clip-text text-5xl font-semibold uppercase leading-none tracking-[0.06em] text-transparent filter-[drop-shadow(0_2px_3px_rgba(0,0,0,0.35))] sm:gap-4 sm:text-6xl lg:text-[72px]">
-          <span className="text-[0.28em] font-medium tracking-[0.24em]">Web</span>
-          <span>ORBIT</span>
-        </h1>
-        <p className="mx-auto mt-3 max-w-185 text-base font-semibold leading-6 text-[#e9e9e9] [text-shadow:0_2px_4px_rgba(0,0,0,0.5)] sm:text-xl lg:mt-0.75 lg:text-[24px] lg:leading-7">
+      <div className=" z-10 flex w-full flex-col h-100 items-center justify-center text-center">
+        <img
+          src={OrbitLogo}
+          alt="Web ORBIT"
+          className="h-auto w-[230px] max-w-[75vw] sm:w-[270px] mb-5"
+        />
+        <p className="mt-1 text-[11px] font-normal tracking-[0.015em] text-white/75 sm:text-xs">
           Output, Riset, dan Basis Informasi Terpadu ORPA
         </p>
-        <p className="mx-auto mt-1 max-w-185 text-sm font-medium leading-6 text-[#e9e9e9] [text-shadow:0_2px_4px_rgba(0,0,0,0.5)] sm:text-base">
-          Organisasi Riset Penerbangan dan Antariksa — BRIN
+        <p className="mt-2 text-md font-bold leading-5 text-white sm:text-base">
+          BADAN RISET DAN INOVASI NASIONAL
         </p>
       </div>
     </header>
