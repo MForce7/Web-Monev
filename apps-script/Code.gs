@@ -157,6 +157,9 @@ function manage_supabase_project_(req) {
   try { body = JSON.parse(response.getContentText()); } catch (e) {}
   if (code < 200 || code >= 300) {
     var message = body && (body.message || body.error) ? (body.message || body.error) : response.getContentText();
+    if (code === 403 && action === 'supabase_status') {
+      return fail_('Token Supabase tidak memiliki izin membaca status proyek (project_admin_read). Buat atau perbarui token dengan izin tersebut, lalu ganti Script Property Supabase_Access_Token.');
+    }
     return fail_('Management API Supabase (' + code + '): ' + String(message).slice(0, 300));
   }
   if (action === 'supabase_status') {
@@ -176,7 +179,7 @@ function upload_(req, user, token) {
 
   const acts = row.activities;
   const ownerId = Array.isArray(acts) ? (acts[0] && acts[0].owner_id) : (acts && acts.owner_id);
-  if (ownerId !== user.id) return fail_('Bukan laporan milikmu');
+  if (ownerId !== user.id && !isAdmin_(token, user.id)) return fail_('Bukan laporan milikmu');
 
   if (!ALLOWED[req.mimeType]) return fail_('Tipe file tidak diizinkan');
 

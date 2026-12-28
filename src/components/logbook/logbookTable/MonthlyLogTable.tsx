@@ -124,6 +124,11 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
                     ? (file) => uploadMonthlyReportAttachment(activityId, m, file, 'aktivitas')
                     : undefined
                 }
+                uploadOutputAttachment={
+                  activityId
+                    ? (file) => uploadMonthlyReportAttachment(activityId, m, file, 'output')
+                    : undefined
+                }
               />
             ))}
           </tbody>

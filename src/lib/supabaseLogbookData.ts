@@ -302,6 +302,24 @@ export async function updateMonthlyReport(activityId: string, month: MonthData):
   if (saveError) throw new Error(saveError.message)
   if (!savedReport) throw new Error(`Laporan bulan ${month.bulan} tidak berhasil disimpan.`)
 
+  // Older/imported logbooks can still contain data URLs. Move their bytes to Drive
+  // before writing support_files so PostgreSQL only receives the Drive file ID.
+  const migrateInlineAttachment = async (file: Attachment): Promise<Attachment> => {
+    if (file.storagePath || !file.url.startsWith('data:image/')) return file
+    const match = file.url.match(/^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/]+=*)$/i)
+    if (!match) throw new Error(`Format gambar ${file.label || 'lampiran'} tidak valid.`)
+    const binary = atob(match[2])
+    const bytes = new Uint8Array(binary.length)
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
+    const safeName = file.label?.trim() || `gambar-${Date.now()}`
+    const uploaded = await uploadToDrive(new File([bytes], safeName, { type: match[1] }), savedReport.id)
+    return { ...file, url: '', storagePath: uploaded.fileId, mimeType: uploaded.mimeType }
+  }
+  const activityAttachments = await Promise.all(month.aktivitas.dataDukung.map(migrateInlineAttachment))
+  const outputAttachments = await Promise.all(outputs.map((output) =>
+    Promise.all(output.dataDukung.map(migrateInlineAttachment)),
+  ))
+
   const { error: deleteOutputsError } = await supabase
     .from('monthly_report_outputs')
     .delete()
@@ -350,7 +368,7 @@ export async function updateMonthlyReport(activityId: string, month: MonthData):
   const outputIdByOrder = new Map(
     (insertedOutputs ?? []).map((output) => [output.urutan, output.id]),
   )
-  const activityFiles = month.aktivitas.dataDukung.map((file) => ({
+  const activityFiles = activityAttachments.map((file) => ({
     monthly_report_id: savedReport.id,
     kategori: 'aktivitas' as const,
     label: file.label,
@@ -361,7 +379,7 @@ export async function updateMonthlyReport(activityId: string, month: MonthData):
   const outputFiles = outputs.flatMap((output, urutan) => {
     const outputId = outputIdByOrder.get(urutan)
     if (!outputId) return []
-    return output.dataDukung.map((file) => ({
+    return outputAttachments[urutan].map((file) => ({
       monthly_report_id: savedReport.id,
       monthly_report_output_id: outputId,
       kategori: 'output' as const,
