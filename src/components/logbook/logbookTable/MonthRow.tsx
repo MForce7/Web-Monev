@@ -136,6 +136,7 @@ interface Props {
   onClear: () => void
   isAdmin?: boolean
   uploadActivityAttachment?: UploadFn
+  uploadOutputAttachment?: UploadFn
 }
 
 export default function MonthRow({
@@ -144,6 +145,7 @@ export default function MonthRow({
   onClear,
   isAdmin = false,
   uploadActivityAttachment,
+  uploadOutputAttachment,
 }: Props) {
   const { settings } = useLogbookDropdownSettings()
   const outputTypes = settings.outputTypes
@@ -325,7 +327,7 @@ export default function MonthRow({
 
             {/* Data dukung output */}
             <td className={cell}>
-              <Attach editing={isEditing} items={out.dataDukung} onChange={(dataDukung) => setOutputAt(i, { dataDukung })} />
+              <Attach editing={isEditing} items={out.dataDukung} onChange={(dataDukung) => setOutputAt(i, { dataDukung })} upload={uploadOutputAttachment} onUploadBusyChange={setAttachmentUploading} />
             </td>
 
             {/* Tindakan: tiga tombol bertumpuk dengan label teks */}

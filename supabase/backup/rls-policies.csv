@@ -1,0 +1,73 @@
+schemaname,tablename,policyname,permissive,roles,cmd,qual,with_check
+public,profiles,profil: lihat sendiri atau admin,PERMISSIVE,{public},SELECT,((id = ( SELECT auth.uid() AS uid)) OR is_admin()),
+public,profiles,profil: update sendiri,PERMISSIVE,{public},UPDATE,(id = ( SELECT auth.uid() AS uid)),(id = ( SELECT auth.uid() AS uid))
+public,activities,aktivitas: buat milik sendiri,PERMISSIVE,{public},INSERT,,(owner_id = ( SELECT auth.uid() AS uid))
+storage,objects,storage: periset upload ke foldernya sendiri,PERMISSIVE,{authenticated},INSERT,,((bucket_id = 'support-files'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text))
+public,activities,aktivitas: ubah milik sendiri,PERMISSIVE,{public},UPDATE,(owner_id = ( SELECT auth.uid() AS uid)),(owner_id = ( SELECT auth.uid() AS uid))
+public,target_outputs,target: lihat,PERMISSIVE,{public},SELECT,(owns_activity(activity_id) OR is_admin()),
+public,target_outputs,target: kelola milik sendiri,PERMISSIVE,{public},ALL,owns_activity(activity_id),owns_activity(activity_id)
+public,monthly_reports,bulanan: ubah milik sendiri,PERMISSIVE,{public},UPDATE,owns_activity(activity_id),owns_activity(activity_id)
+storage,objects,storage: baca file sendiri atau admin,PERMISSIVE,{authenticated},SELECT,((bucket_id = 'support-files'::text) AND (((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text) OR is_admin())),
+storage,objects,storage: ubah file sendiri,PERMISSIVE,{authenticated},UPDATE,((bucket_id = 'support-files'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text)),
+storage,objects,storage: hapus file sendiri,PERMISSIVE,{authenticated},DELETE,((bucket_id = 'support-files'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text)),
+public,target_outputs,Users can delete own target_outputs,PERMISSIVE,{public},DELETE,"(EXISTS ( SELECT 1
+   FROM activities
+  WHERE ((activities.id = target_outputs.activity_id) AND (activities.owner_id = auth.uid()))))",
+public,target_outputs,Users can insert own target_outputs,PERMISSIVE,{public},INSERT,,"(EXISTS ( SELECT 1
+   FROM activities
+  WHERE ((activities.id = target_outputs.activity_id) AND (activities.owner_id = auth.uid()))))"
+public,profiles,Admins can select all profiles,PERMISSIVE,{public},SELECT,is_admin(),
+public,target_outputs,Admins can select all target_outputs,PERMISSIVE,{public},SELECT,is_admin(),
+public,target_outputs,Admins can insert all target_outputs,PERMISSIVE,{public},INSERT,,is_admin()
+public,target_outputs,Admins can delete all target_outputs,PERMISSIVE,{public},DELETE,is_admin(),
+public,agendas,Authenticated users can view agendas,PERMISSIVE,{authenticated},SELECT,true,
+public,agendas,Admins can insert agendas,PERMISSIVE,{authenticated},INSERT,,is_admin()
+public,agendas,Admins can update agendas,PERMISSIVE,{authenticated},UPDATE,is_admin(),is_admin()
+public,agendas,Admins can delete agendas,PERMISSIVE,{authenticated},DELETE,is_admin(),
+public,pusat_riset,Authenticated can view pusat_riset,PERMISSIVE,{authenticated},SELECT,true,
+public,kelompok_riset,Authenticated can view kelompok_riset,PERMISSIVE,{authenticated},SELECT,true,
+public,anggota_kelompok,Authenticated can view anggota_kelompok,PERMISSIVE,{authenticated},SELECT,true,
+public,pusat_riset,Admins can manage pusat_riset,PERMISSIVE,{authenticated},ALL,is_admin(),is_admin()
+public,kelompok_riset,Admins can manage kelompok_riset,PERMISSIVE,{authenticated},ALL,is_admin(),is_admin()
+public,anggota_kelompok,Admins can manage anggota_kelompok,PERMISSIVE,{authenticated},ALL,is_admin(),is_admin()
+public,kelompok_riset_data,Kelompok riset bisa dibaca semua orang,PERMISSIVE,{public},SELECT,true,
+public,kelompok_riset_data,Kelompok riset hanya bisa diubah pengguna login,PERMISSIVE,{public},ALL,(auth.role() = 'authenticated'::text),(auth.role() = 'authenticated'::text)
+public,rekappendanaan,Admins can manage rekap pendanaan,PERMISSIVE,{authenticated},ALL,"(EXISTS ( SELECT 1
+   FROM profiles
+  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))","(EXISTS ( SELECT 1
+   FROM profiles
+  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text))))"
+public,logbook_year_settings,Authenticated users can read logbook year settings,PERMISSIVE,{authenticated},SELECT,true,
+public,logbook_dropdown_settings,Authenticated users can read global logbook dropdown settings,PERMISSIVE,{authenticated},SELECT,true,
+public,logbook_dropdown_settings,Admins can insert global logbook dropdown settings,PERMISSIVE,{authenticated},INSERT,,((id = 'global'::text) AND is_admin())
+public,logbook_dropdown_settings,Admins can update global logbook dropdown settings,PERMISSIVE,{authenticated},UPDATE,is_admin(),((id = 'global'::text) AND is_admin())
+public,activities,activities_select,PERMISSIVE,{public},SELECT,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),
+public,activities,activities_update,PERMISSIVE,{public},UPDATE,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin())
+public,monthly_reports,monthly_reports_update,PERMISSIVE,{public},UPDATE,(owns_activity(activity_id) OR is_admin()),(owns_activity(activity_id) OR is_admin())
+public,activities,activities_delete,PERMISSIVE,{public},DELETE,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),
+public,monthly_reports,monthly_reports_delete,PERMISSIVE,{public},DELETE,(owns_activity(activity_id) OR is_admin()),
+public,monthly_reports,monthly_reports_select,PERMISSIVE,{public},SELECT,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),
+public,monthly_report_outputs,monthly_report_outputs_select,PERMISSIVE,{public},SELECT,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),
+public,support_files,support_files_select,PERMISSIVE,{public},SELECT,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),
+public,monthly_report_outputs,monthly_report_outputs_insert,PERMISSIVE,{public},INSERT,,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin())
+public,monthly_report_outputs,monthly_report_outputs_update,PERMISSIVE,{public},UPDATE,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin())
+public,monthly_report_outputs,monthly_report_outputs_delete,PERMISSIVE,{public},DELETE,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),
+public,support_files,support_files_insert,PERMISSIVE,{public},INSERT,,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin())
+public,support_files,support_files_update,PERMISSIVE,{public},UPDATE,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin())
+public,support_files,support_files_delete,PERMISSIVE,{public},DELETE,((owner_id = ( SELECT auth.uid() AS uid)) OR is_admin()),
+public,support_files,support_files_insert_own_or_admin,PERMISSIVE,{authenticated},INSERT,,(owns_report(monthly_report_id) OR is_admin())
+public,support_files,support_files_select_own_or_admin,PERMISSIVE,{authenticated},SELECT,"((EXISTS ( SELECT 1
+   FROM (monthly_reports mr
+     JOIN activities activity ON ((activity.id = mr.activity_id)))
+  WHERE ((mr.id = support_files.monthly_report_id) AND (activity.owner_id = auth.uid())))) OR (EXISTS ( SELECT 1
+   FROM profiles profile
+  WHERE ((profile.id = auth.uid()) AND (profile.role = 'admin'::text)))))",
+storage,objects,Public can read authority easter egg,PERMISSIVE,"{anon,authenticated}",SELECT,(bucket_id = 'easter-eggs'::text),
+storage,objects,Admins can upload authority easter egg,PERMISSIVE,{authenticated},INSERT,,"((bucket_id = 'easter-eggs'::text) AND (EXISTS ( SELECT 1
+   FROM profiles
+  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text)))))"
+storage,objects,Admins can update authority easter egg,PERMISSIVE,{authenticated},UPDATE,"((bucket_id = 'easter-eggs'::text) AND (EXISTS ( SELECT 1
+   FROM profiles
+  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text)))))","((bucket_id = 'easter-eggs'::text) AND (EXISTS ( SELECT 1
+   FROM profiles
+  WHERE ((profiles.id = auth.uid()) AND (profiles.role = 'admin'::text)))))"
