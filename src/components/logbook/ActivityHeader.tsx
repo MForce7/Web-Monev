@@ -38,6 +38,7 @@ interface Props {
   onMonthlySave?: (updatedData: MonthData[]) => void
   /** Hanya admin yang boleh mengubah field tertentu (mis. Tahun Pelaksanaan) */
   isAdmin?: boolean
+  readOnly?: boolean
 }
 
 export default function ActivityHeader({
@@ -46,7 +47,8 @@ export default function ActivityHeader({
   onSave,
   initialMonthlyData,
   onMonthlySave,
-  isAdmin = false
+  isAdmin = false,
+  readOnly = false
 }: Props) {
   const { settings } = useLogbookDropdownSettings()
   const [isEditing, setIsEditing] = useState(false)
@@ -180,7 +182,7 @@ export default function ActivityHeader({
           </div>
         )}
 
-        {!isEditing && (
+        {!isEditing && !readOnly && (
           <button
             type="button"
             onClick={startEdit}
@@ -304,8 +306,9 @@ export default function ActivityHeader({
             <MonthlyLogTable
               activityId={activityId}
               initialData={buildDefaultMonths(data).map((month) => monthlyData.find((savedMonth) => savedMonth.bulan === month.bulan && (savedMonth.tahun ?? initialData.tahunPelaksanaan) === month.tahun) ?? month)}
-              onSave={onMonthlySave}
+              onSave={readOnly ? undefined : onMonthlySave}
               isAdmin={isAdmin}
+              readOnly={readOnly}
             />
           </div>
         </div>

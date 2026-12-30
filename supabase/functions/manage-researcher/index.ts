@@ -783,21 +783,104 @@ Deno.serve(async (req) => {
       return response({ error: "Sesi login tidak valid." }, 401);
     }
 
-    // Hanya admin yang boleh membuat akun atau menambahkan aktivitas.
+    const body = await req.json();
+
+    // PI hanya boleh mengubah alokasi anggaran pada produk miliknya sendiri.
     const { data: profile, error: profileError } = await adminClient
       .from("profiles")
       .select("role")
       .eq("id", user.id)
       .single();
 
-    if (profileError || profile?.role !== "admin") {
+    const bolehEditAlokasi = body.action === "update_product_member_allocation" && profile?.role === "Kepala_Pusat_Riset";
+    if (profileError || (profile?.role !== "admin" && !bolehEditAlokasi)) {
       return response(
-        { error: "Akses ditolak. Hanya admin yang dapat melakukan tindakan ini." },
+        { error: "Akses ditolak untuk tindakan ini." },
         403
       );
     }
 
-    const body = await req.json();
+    if (body.action === "update_product_member_allocation") {
+      const productId = text(body.productId);
+      const researcherId = text(body.researcherId);
+      const allocation = Number(body.allocationAmount);
+      if (!productId || !researcherId || !Number.isFinite(allocation) || allocation < 0) {
+        throw new Error("Data alokasi anggaran tidak valid.");
+      }
+      const { data: product, error: productError } = await adminClient
+        .from("pi_products").select("id,owner_id,initial_budget").eq("id", productId).single();
+      if (productError || !product) throw new Error("Produk tidak ditemukan.");
+      if (profile?.role !== "admin" && product.owner_id !== user.id) {
+        return response({ error: "Anda tidak memiliki akses untuk mengubah alokasi produk ini." }, 403);
+      }
+      const { data: links, error: linksError } = await adminClient
+        .from("pi_product_members").select("researcher_id,allocation_amount").eq("product_id", productId);
+      if (linksError) throw new Error(linksError.message);
+      const member = links?.find((item) => item.researcher_id === researcherId);
+      if (!member) throw new Error("Periset bukan anggota produk ini.");
+      const allocatedOthers = (links ?? []).reduce((sum, item) =>
+        sum + (item.researcher_id === researcherId ? 0 : Number(item.allocation_amount ?? 0)), 0);
+      const remaining = Number(product.initial_budget) - allocatedOthers;
+      if (allocation > remaining) {
+        throw new Error(`Alokasi melebihi sisa pagu. Maksimal untuk anggota ini Rp ${Math.max(0, remaining).toLocaleString("id-ID")}.`);
+      }
+      const { error: updateError } = await adminClient.from("pi_product_members")
+        .update({ allocation_amount: allocation })
+        .eq("product_id", productId).eq("researcher_id", researcherId);
+      if (updateError) throw new Error(updateError.message);
+      return response({ success: true, allocationAmount: allocation });
+    }
+
+    if (body.action === "create_product_pi") {
+      const identitas = body.identitas;
+      const produk = body.produk;
+      const activityIds: string[] = Array.isArray(body.activityIds)
+        ? [...new Set<string>(body.activityIds.filter((id: unknown): id is string => typeof id === "string" && Boolean(id.trim())))]
+        : [];
+      if (!identitas?.nama?.trim() || !identitas?.email?.trim() || !identitas?.unitKerja?.trim() || !identitas?.password) {
+        throw new Error("Identitas PI Produk belum lengkap.");
+      }
+      if (identitas.password.length < 8) throw new Error("Password minimal 8 karakter.");
+      if (!produk?.judul?.trim() || !Number.isInteger(Number(produk.periode)) || Number(produk.periode) < 2000 || Number(produk.periode) > 2100 || !Number.isFinite(Number(produk.paguAnggaranAwal)) || Number(produk.paguAnggaranAwal) < 0) {
+        throw new Error("Data aktivitas produk belum valid.");
+      }
+      if (activityIds.length === 0) throw new Error("Pilih setidaknya satu kegiatan periset.");
+      const { data: selectedActivities, error: activitiesError } = await adminClient
+        .from("activities").select("id,owner_id").in("id", activityIds);
+      if (activitiesError || (selectedActivities?.length ?? 0) !== activityIds.length) {
+        throw new Error("Daftar kegiatan berisi aktivitas yang tidak valid.");
+      }
+      const ownerIds = [...new Set((selectedActivities ?? []).map((activity) => activity.owner_id))];
+      const { data: members, error: membersError } = await adminClient
+        .from("profiles").select("id").in("id", ownerIds).eq("role", "researcher");
+      if (membersError || (members?.length ?? 0) !== ownerIds.length) throw new Error("Kegiatan yang dipilih harus dimiliki akun periset.");
+
+      const { data: authData, error: createError } = await adminClient.auth.admin.createUser({
+        email: identitas.email.trim().toLowerCase(), password: identitas.password, email_confirm: true,
+        user_metadata: { full_name: identitas.nama.trim() },
+      });
+      if (createError || !authData.user) throw new Error(createError?.message ?? "Gagal membuat akun PI Produk.");
+      createdUserId = authData.user.id;
+      const { error: profileError } = await adminClient.from("profiles").upsert({
+        id: createdUserId, full_name: identitas.nama.trim(), role: "Kepala_Pusat_Riset",
+        unit_kerja: identitas.unitKerja.trim(), satuan_kerja: "",
+      }, { onConflict: "id" });
+      if (profileError) throw new Error(profileError.message);
+      const { data: product, error: productError } = await adminClient.from("pi_products").insert({
+        owner_id: createdUserId, title: produk.judul.trim(), period_year: Number(produk.periode),
+        initial_budget: Number(produk.paguAnggaranAwal),
+      }).select("id").single();
+      if (productError || !product) throw new Error(productError?.message ?? "Gagal menyimpan produk.");
+      const { error: membershipError } = await adminClient.from("pi_product_members").insert(
+        ownerIds.map((researcherId) => ({ product_id: product.id, researcher_id: researcherId })),
+      );
+      if (membershipError) throw new Error(membershipError.message);
+      const { error: activityLinkError } = await adminClient.from("pi_product_activities").insert(
+        (selectedActivities ?? []).map((activity) => ({ product_id: product.id, activity_id: activity.id, researcher_id: activity.owner_id })),
+      );
+      if (activityLinkError) throw new Error(activityLinkError.message);
+      return response({ success: true, id: createdUserId, productId: product.id });
+    }
 
     if (body.action === "bulk_update_activity_funding") {
       const requestedActivityIds: unknown = body.activityIds;

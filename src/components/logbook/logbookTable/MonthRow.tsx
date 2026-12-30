@@ -135,6 +135,7 @@ interface Props {
   onSave: (next: MonthData) => void | Promise<void>
   onClear: () => void
   isAdmin?: boolean
+  readOnly?: boolean
   uploadActivityAttachment?: UploadFn
   uploadOutputAttachment?: UploadFn
 }
@@ -144,6 +145,7 @@ export default function MonthRow({
   onSave,
   onClear,
   isAdmin = false,
+  readOnly = false,
   uploadActivityAttachment,
   uploadOutputAttachment,
 }: Props) {
@@ -213,7 +215,7 @@ export default function MonthRow({
   const labelBulan = month.tahun ? `${month.bulan} ${month.tahun}` : month.bulan
   const handleClear = () => window.confirm(`Kosongkan seluruh isian bulan ${labelBulan}?`) && onClear()
 
-  const actions: [string, string, () => void, string][] = isEditing
+  const actions: [string, string, () => void, string][] = readOnly ? [] : isEditing
     ? [['Simpan', 'fa-check', handleSave, BTN.primary], ['Tambah Output', 'fa-plus', addOutput, BTN.add], ['Batal', 'fa-xmark', () => setIsEditing(false), BTN.cancel]]
     : [['Edit', 'fa-pen', startEdit, BTN.edit], ['Tambah Output', 'fa-plus', addOutput, BTN.add], ['Kosongkan', 'fa-eraser', handleClear, BTN.clear]]
 

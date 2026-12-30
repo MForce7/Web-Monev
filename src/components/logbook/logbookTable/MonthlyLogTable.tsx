@@ -22,9 +22,10 @@ interface Props {
   initialData: MonthData[]
   onSave?(updatedData: MonthData[]): void
   isAdmin?: boolean
+  readOnly?: boolean
 }
 
-export default function MonthlyLogTable({ activityId, initialData, onSave, isAdmin = false }: Props) {
+export default function MonthlyLogTable({ activityId, initialData, onSave, isAdmin = false, readOnly = false }: Props) {
   const [rows, setRows] = useState(initialData)
   useEffect(() => setRows(initialData), [initialData])
   const [savingIndex, setSavingIndex] = useState<number | null>(null)
@@ -119,6 +120,7 @@ export default function MonthlyLogTable({ activityId, initialData, onSave, isAdm
                 onSave={(next) => commit(i, next)}
                 onClear={() => commit(i, { ...emptyMonth(m.bulan), tahun: m.tahun })}
                 isAdmin={isAdmin}
+                readOnly={readOnly}
                 uploadActivityAttachment={
                   activityId
                     ? (file) => uploadMonthlyReportAttachment(activityId, m, file, 'aktivitas')

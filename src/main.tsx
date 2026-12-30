@@ -11,6 +11,7 @@ const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage.tsx'))
 const TestUpload = lazy(() => import('./pages/TestUpload.tsx'))
 const Rekapitulasi = lazy(() => import('./pages/Rekapitulasi.tsx'))
 const AdminLogbookPage = lazy(() => import('./pages/AdminLogbookPage.tsx'))
+const PiProdukMonitoringPage = lazy(() => import('./pages/PiProdukMonitoringPage.tsx'))
 const Profile = lazy(() => import('./pages/Profile.tsx'))
 const ImportJson = lazy(() => import('./pages/ImportJson.tsx'))
 const RekapPendanaanPage = lazy(() => import('./pages/RekapPendanaanPage.tsx'))
@@ -70,6 +71,7 @@ const router = createBrowserRouter([
         element: <ProtectedRoute />,
         children: [
           { path: '/logbook', element: renderPage(LogbookRoute) },
+          { path: '/monitoring', element: renderPage(PiProdukMonitoringPage) },
           { path: '/profile', element: renderPage(Profile) },
           { path: '/test-upload', element: renderPage(TestUpload) },
 

@@ -17,6 +17,8 @@ import { unduhTemplate, type PerisetImport } from "@lib/excelPeriset";
 import { ModalKonfirmasi } from "@components/kelolaAkun/ModalKonfirmasi";
 import { ImportExcelModal } from "@components/kelolaAkun/ImportExcelModal";
 import { FormPeristModal } from "@components/kelolaAkun/FormPeristModal";
+import { FormPiProdukModal } from "@components/kelolaAkun/FormPiProdukModal";
+import ModalPortal from "@components/ModalPortal";
 import { DaftarPerisetTable } from "@components/kelolaAkun/DaftarPerisetTable";
 import { DaftarAdminTable } from "@components/kelolaAkun/DaftarAdminTable";
 import { PengaturanTahunGlobal } from "@components/kelolaAkun/PengaturanTahunGlobal";
@@ -67,6 +69,8 @@ function FormbaruKonten() {
 
   const [tab, setTab] = useState<"periset" | "admin">("periset");
   const [showImport, setShowImport] = useState(false);
+  const [pilihTambahAkun, setPilihTambahAkun] = useState(false);
+  const [showPiProduk, setShowPiProduk] = useState(false);
 
   const adminsQuery = useQuery({
     queryKey: ["admin-accounts"],
@@ -308,8 +312,8 @@ function FormbaruKonten() {
                 >
                   Import Excel
                 </button>
-                <TombolGradasi besar onClick={bukaFormBaru}>
-                  + Periset baru
+                <TombolGradasi besar onClick={() => setPilihTambahAkun(true)}>
+                  + Tambah akun
                 </TombolGradasi>
               </div>
             )}
@@ -386,6 +390,33 @@ function FormbaruKonten() {
           onSavedTambahAkt={() => muatDb()}
         />
       )}
+
+      {pilihTambahAkun && (
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-[100] flex min-h-dvh items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setPilihTambahAkun(false);
+            }}
+          >
+            <div role="dialog" aria-modal="true" aria-labelledby="pilih-tipe-akun" className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-slate-200 px-6 py-5">
+                <div>
+                  <h2 id="pilih-tipe-akun" className="text-lg font-bold text-[#1b3560]">Tambah akun</h2>
+                  <p className="mt-1 text-xs text-slate-500">Pilih jenis akun yang akan dibuat.</p>
+                </div>
+                <button type="button" onClick={() => setPilihTambahAkun(false)} aria-label="Tutup" className="h-8 w-8 rounded-full text-xl text-slate-500 hover:bg-slate-100">×</button>
+              </div>
+              <div className="space-y-3 p-6">
+                <button type="button" onClick={() => { setPilihTambahAkun(false); bukaFormBaru(); }} className="w-full rounded-xl border border-slate-200 p-4 text-left transition hover:border-[#9db8e0] hover:bg-[#f5f8fd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2a58a5]"><b className="block text-sm text-[#1b3560]">Tambah periset</b><span className="mt-1 block text-xs text-slate-500">Lanjut ke form akun periset dan aktivitas.</span></button>
+                <button type="button" onClick={() => { setPilihTambahAkun(false); setShowPiProduk(true); }} className="w-full rounded-xl border border-slate-200 p-4 text-left transition hover:border-[#9db8e0] hover:bg-[#f5f8fd] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2a58a5]"><b className="block text-sm text-[#1b3560]">Tambah Kepala Pusat Riset</b><span className="mt-1 block text-xs text-slate-500">Buat akun, data produk, dan pilih anggota periset.</span></button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+
+      {showPiProduk && <FormPiProdukModal researchers={dbList} onClose={() => setShowPiProduk(false)} onSaved={() => { setShowPiProduk(false); void Promise.all([muatDb(), muatAdmin()]); }} />}
 
       {showImport && (
         <ImportExcelModal

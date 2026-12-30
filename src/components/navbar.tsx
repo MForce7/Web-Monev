@@ -239,6 +239,7 @@ export default function Navbar() {
   const { year } = useYear();
   const user = session?.user;
   const isAdmin = role === "admin";
+  const isKepalaPusatRiset = role === "Kepala_Pusat_Riset";
   const { name, photoUrl, loading: photoLoading } = useAvatar(user?.id);
 
   const [scrolled, setScrolled] = useState(false);
@@ -258,7 +259,9 @@ export default function Navbar() {
   const adminAktif = adminMenus.some((m) => pathname.startsWith(m.href));
 
   // Menu utama: admin tidak perlu melihat "Logbook" (dia punya "Logbook User" di dropdown admin)
-  const visibleMenus = isAdmin ? menus.filter((m) => m.label !== "Logbook") : menus;
+  const visibleMenus = isAdmin ? menus.filter((m) => m.label !== "Logbook")
+    : isKepalaPusatRiset ? [{ label: "Dashboard", href: "/dashboard" }, { label: "Monitoring", href: "/monitoring" }]
+    : menus;
 
   // Efek scroll
   useEffect(() => {
