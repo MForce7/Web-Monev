@@ -13,6 +13,7 @@ export function FormPiProdukModal({ researchers, onClose, onSaved }: {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [unitKerja, setUnitKerja] = useState('')
+  const [satuanKerja, setSatuanKerja] = useState('Organisasi Riset Penerbangan dan Antariksa')
   const [judul, setJudul] = useState('')
   const [periode, setPeriode] = useState(new Date().getFullYear())
   const [pagu, setPagu] = useState('')
@@ -36,7 +37,7 @@ export function FormPiProdukModal({ researchers, onClose, onSaved }: {
     try {
       await panggilManageResearcher({
         action: 'create_product_pi',
-        identitas: { nama: nama.trim(), email: email.trim().toLowerCase(), password, unitKerja: unitKerja.trim() },
+        identitas: { nama: nama.trim(), email: email.trim().toLowerCase(), password, unitKerja: unitKerja.trim(), satuanKerja: satuanKerja.trim() },
         produk: { judul: judul.trim(), periode: Number(periode), paguAnggaranAwal: Number(pagu) },
         activityIds: activities,
       })
@@ -55,6 +56,7 @@ export function FormPiProdukModal({ researchers, onClose, onSaved }: {
         <section className="grid gap-3 rounded-xl bg-white p-4 sm:grid-cols-2"><h3 className="sm:col-span-2 font-bold">Identitas akun</h3>
           <label className="text-sm">Nama Kepala<input required value={nama} onChange={(e) => setNama(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
           <label className="text-sm">Unit kerja<input required value={unitKerja} onChange={(e) => setUnitKerja(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
+          <label className="text-sm sm:col-span-2">Satuan kerja<input required value={satuanKerja} onChange={(e) => setSatuanKerja(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
           <label className="text-sm">Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
           <label className="text-sm">Password (min. 8 karakter)<input required type="password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label>
         </section>

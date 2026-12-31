@@ -792,7 +792,8 @@ Deno.serve(async (req) => {
       .eq("id", user.id)
       .single();
 
-    const bolehEditAlokasi = body.action === "update_product_member_allocation" && profile?.role === "Kepala_Pusat_Riset";
+    const isKepalaPusatRiset = profile?.role?.toLowerCase() === "kepala_pusat_riset";
+    const bolehEditAlokasi = body.action === "update_product_activity_allocation" && isKepalaPusatRiset;
     if (profileError || (profile?.role !== "admin" && !bolehEditAlokasi)) {
       return response(
         { error: "Akses ditolak untuk tindakan ini." },
@@ -800,33 +801,33 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (body.action === "update_product_member_allocation") {
+    if (body.action === "update_product_activity_allocation") {
       const productId = text(body.productId);
-      const researcherId = text(body.researcherId);
+      const activityId = text(body.activityId);
       const allocation = Number(body.allocationAmount);
-      if (!productId || !researcherId || !Number.isFinite(allocation) || allocation < 0) {
+      if (!productId || !activityId || !Number.isFinite(allocation) || allocation < 0) {
         throw new Error("Data alokasi anggaran tidak valid.");
       }
       const { data: product, error: productError } = await adminClient
         .from("pi_products").select("id,owner_id,initial_budget").eq("id", productId).single();
       if (productError || !product) throw new Error("Produk tidak ditemukan.");
-      if (profile?.role !== "admin" && product.owner_id !== user.id) {
+      if (profile?.role !== "admin" && (!isKepalaPusatRiset || product.owner_id !== user.id)) {
         return response({ error: "Anda tidak memiliki akses untuk mengubah alokasi produk ini." }, 403);
       }
       const { data: links, error: linksError } = await adminClient
-        .from("pi_product_members").select("researcher_id,allocation_amount").eq("product_id", productId);
+        .from("pi_product_activities").select("activity_id,allocation_amount").eq("product_id", productId);
       if (linksError) throw new Error(linksError.message);
-      const member = links?.find((item) => item.researcher_id === researcherId);
-      if (!member) throw new Error("Periset bukan anggota produk ini.");
+      const activity = links?.find((item) => item.activity_id === activityId);
+      if (!activity) throw new Error("Kegiatan bukan bagian dari produk ini.");
       const allocatedOthers = (links ?? []).reduce((sum, item) =>
-        sum + (item.researcher_id === researcherId ? 0 : Number(item.allocation_amount ?? 0)), 0);
+        sum + (item.activity_id === activityId ? 0 : Number(item.allocation_amount ?? 0)), 0);
       const remaining = Number(product.initial_budget) - allocatedOthers;
       if (allocation > remaining) {
-        throw new Error(`Alokasi melebihi sisa pagu. Maksimal untuk anggota ini Rp ${Math.max(0, remaining).toLocaleString("id-ID")}.`);
+        throw new Error(`Alokasi melebihi sisa pagu. Maksimal untuk kegiatan ini Rp ${Math.max(0, remaining).toLocaleString("id-ID")}.`);
       }
-      const { error: updateError } = await adminClient.from("pi_product_members")
+      const { error: updateError } = await adminClient.from("pi_product_activities")
         .update({ allocation_amount: allocation })
-        .eq("product_id", productId).eq("researcher_id", researcherId);
+        .eq("product_id", productId).eq("activity_id", activityId);
       if (updateError) throw new Error(updateError.message);
       return response({ success: true, allocationAmount: allocation });
     }
@@ -863,7 +864,8 @@ Deno.serve(async (req) => {
       createdUserId = authData.user.id;
       const { error: profileError } = await adminClient.from("profiles").upsert({
         id: createdUserId, full_name: identitas.nama.trim(), role: "Kepala_Pusat_Riset",
-        unit_kerja: identitas.unitKerja.trim(), satuan_kerja: "",
+        unit_kerja: identitas.unitKerja.trim(),
+        satuan_kerja: identitas.satuanKerja?.trim() || "Organisasi Riset Penerbangan dan Antariksa",
       }, { onConflict: "id" });
       if (profileError) throw new Error(profileError.message);
       const { data: product, error: productError } = await adminClient.from("pi_products").insert({
